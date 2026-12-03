@@ -142,7 +142,13 @@ export function UpdateFabIdModal({
     cutListData?.data?.cnc_data ?? fabData?.cnc_data
   );
 
-  const isCutlistCompleteDisabled = !finalProgrammingComplete;
+  // FABs created with "Final programing not needed" (or marked so on the cut list)
+  // can go to shop without final programming.
+  const finalProgrammingNotNeeded =
+    (cutListData?.data?.final_programming_needed ?? fabData?.final_programming_needed) === false ||
+    (cutListData?.data?.fp_not_needed ?? fabData?.fp_not_needed) === true;
+
+  const isCutlistCompleteDisabled = !finalProgrammingComplete && !finalProgrammingNotNeeded;
 
   const jobInfo = [
     { label: "Job #", value: fabData?.job_details?.job_number || "-" },
