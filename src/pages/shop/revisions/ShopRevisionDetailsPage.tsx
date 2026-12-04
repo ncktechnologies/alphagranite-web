@@ -320,7 +320,7 @@ const ShopRevisionDetailsPage = () => {
                 sources={revisionFileSources}
                 onFileClick={(file) => setActiveFile(file)}
                 onDeleteFile={handleDeleteClick}
-                deletePermissionSubject="file"
+                deletePermissionSubject="shop_revision"
                 defaultLayout="card"
                 emptyMessage={
                   !selectedRevision
