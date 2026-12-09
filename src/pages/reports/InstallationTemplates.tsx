@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useEffect, useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getExpandedRowModel, getPaginationRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format, subDays } from 'date-fns';
@@ -147,7 +148,7 @@ export function InstallationTemplateReport() {
     const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
     const [month, setMonth] = useState(new Date());
 
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useSessionState('search:report-installation-templates', '');
     const [fabTypeFilter, setFabTypeFilter] = useState<string>('all');
     const [salesPersonId, setSalesPersonId] = useState<number | 'all'>('all');
 

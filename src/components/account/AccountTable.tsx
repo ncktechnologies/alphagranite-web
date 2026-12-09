@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ColumnDef,
@@ -54,7 +55,7 @@ export const AccountTable = () => {
 
   const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
   const [sorting, setSorting] = useState<SortingState>([{ id: 'name', desc: false }]);
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useSessionState('search:accounts', '');
   const [selectedStatus, setSelectedStatus] = useState<'all' | 'active' | 'inactive'>('all');
   const [selected, setSelected] = useState<Account | null>(null);
   const [isEditOpen, setIsEditOpen] = useState(false);

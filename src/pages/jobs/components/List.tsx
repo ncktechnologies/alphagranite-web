@@ -1,9 +1,10 @@
 // components/List.tsx
+import { useSessionState } from '@/hooks/use-session-state';
 import { Job } from '@/store/api/job';
 import { Button } from '@/components/ui/button';
 import { Plus, Search } from 'lucide-react';
 import { Input } from '@/components/ui/input';
-import { useState, useMemo } from 'react';
+import { useMemo } from 'react';
 import { format } from 'date-fns';
 import { Can } from '@/components/permission';
 
@@ -22,7 +23,7 @@ export const JobsList = ({
     onNewJob,
     isLoading
 }: JobsListProps) => {
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useSessionState('search:jobs-list', '');
 
     const filteredJobs = useMemo(() => {
         if (!searchQuery) return jobs;

@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import { ColumnDef } from '@tanstack/react-table';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
@@ -63,8 +64,8 @@ export function CompletedWorkReport() {
     from: startOfMonth(new Date()),
     to: endOfMonth(new Date()),
   });
-  const [search, setSearch] = useState('');
-  const [searchType, setSearchType] = useState<SearchType>('fab_id');
+  const [search, setSearch] = useSessionState('search:report-completed-work', '');
+  const [searchType, setSearchType] = useSessionState<SearchType>('search-type:report-completed-work', 'fab_id');
   const { drafters, drafterFilter, setDrafterFilter, filterValue: employeeId } = useDrafterFilter();
 
   const params: CompletedWorkReportParams = {

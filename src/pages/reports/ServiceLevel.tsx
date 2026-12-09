@@ -1,4 +1,5 @@
 // pages/reports/ServiceLevel.tsx
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState, useEffect } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, PaginationState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
@@ -99,7 +100,7 @@ export function ServiceLevelReport() {
     const [stageFilter, setStageFilter] = useState<string>('all');
     const [riskFilter, setRiskFilter] = useState<string>('all');
     const [statusFilter, setStatusFilter] = useState<string>('all');
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useSessionState('search:report-service-level', '');
 
     const queryParams = useMemo(() => {
         if (!dateRange?.from) return undefined;

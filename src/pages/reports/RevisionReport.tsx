@@ -1,4 +1,5 @@
 // pages/reports/RevisionReport.tsx
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
@@ -183,8 +184,8 @@ export function RevisionReport() {
     const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
 
     // ─── Table‑specific search ─────────────────────────────────────────────
-    const [sctSearchQuery, setSctSearchQuery] = useState('');
-    const [shopSearchQuery, setShopSearchQuery] = useState('');
+    const [sctSearchQuery, setSctSearchQuery] = useSessionState('search:report-revisions-sct', '');
+    const [shopSearchQuery, setShopSearchQuery] = useSessionState('search:report-revisions-shop', '');
 
     // ─── Pagination & sorting ──────────────────────────────────────────────
     const [salesPagination, setSalesPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 50 });

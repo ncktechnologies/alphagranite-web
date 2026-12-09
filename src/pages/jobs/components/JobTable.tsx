@@ -45,6 +45,7 @@ import { format } from 'date-fns';
 import { parseDateForDisplay } from '@/pages/shop/components/statusDetails';
 import { useTableState } from '@/hooks/use-table-state';
 import { formatNumber } from '@/lib/report-format';
+import { useSessionState } from '@/hooks/use-session-state';
 import { isSameFabType, useFabTypeNames } from '@/hooks/use-fab-type-names';
 import { type DateFilterOption, orderDateFilterOptions } from '@/lib/date-filter-options';
 
@@ -208,8 +209,9 @@ export const JobTable = ({
         pageSize: 25,
     });
     const [sorting, setSorting] = useState<SortingState>([]);
-    const [localSearchQuery, setLocalSearchQuery] = useState('');
-    const [searchType, setSearchType] = useState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('fab_id');
+    // Pages that pass no tableState still keep their search when the user navigates away and back.
+    const [localSearchQuery, setLocalSearchQuery] = useSessionState(`job-table-search:${path}`, '');
+    const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>(`job-table-search-type:${path}`, 'fab_id');
     const [localDateFilter, setLocalDateFilter] = useState<string>('all');
     const [localFabTypeFilter, setLocalFabTypeFilter] = useState<string>('all');
     const [localSalesPersonFilter, setLocalSalesPersonFilter] = useState<string>('all');

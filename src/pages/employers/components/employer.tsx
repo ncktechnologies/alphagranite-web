@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState, useEffect } from 'react';
 import {
     ColumnDef,
@@ -74,7 +75,7 @@ const Employees = () => {
     });
     const [sorting, setSorting] = useState<SortingState>([]);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useSessionState('search:employees', '');
     const [selectedDepartment, setSelectedDepartment] = useState<string>('all');
     const [selectedStatus, setSelectedStatus] = useState<string>('all');
     const [selectedEmployee, setSelectedEmployee] = useState<Employee | null>(null);

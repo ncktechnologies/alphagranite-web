@@ -47,6 +47,33 @@ function clearSessionTableStatesOnReload() {
 }
 if (typeof window !== 'undefined') clearSessionTableStatesOnReload();
 
+// A search stays in its box until the user clears it, even after navigating away
+// and back. It is kept apart from the other table state (per tab, in sessionStorage)
+// so it survives on tables that persist nothing else and is not dropped on reload.
+type StoredSearch = Pick<TableState, 'searchQuery' | 'searchType'>;
+const searchStorageKey = (tableId: string) => `table-search-${tableId}`;
+
+function readStoredSearch(tableId: string): Partial<StoredSearch> {
+  try {
+    const stored = sessionStorage.getItem(searchStorageKey(tableId));
+    return stored ? (JSON.parse(stored) as StoredSearch) : {};
+  } catch {
+    return {};
+  }
+}
+
+function writeStoredSearch(tableId: string, search: StoredSearch) {
+  try {
+    if (search.searchQuery) {
+      sessionStorage.setItem(searchStorageKey(tableId), JSON.stringify(search));
+    } else {
+      sessionStorage.removeItem(searchStorageKey(tableId));
+    }
+  } catch {
+    // Storage unavailable (private mode / quota); search still works in memory.
+  }
+}
+
 const DEFAULT_PAGINATION: PaginationState = {
   pageIndex: 0,
   pageSize: 25,
@@ -69,8 +96,19 @@ export function useTableState(options: UseTableStateOptions) {
   const STORAGE_KEY = `table-state-${tableId}`;
   const getStorage = () => (persistIn === 'session' ? sessionStorage : localStorage);
 
-  // Load initial state from localStorage if persistence is enabled
   const getInitialState = (): TableState => {
+    const base = getBaseInitialState();
+    if (typeof window === 'undefined') return base;
+    const search = readStoredSearch(tableId);
+    return {
+      ...base,
+      searchQuery: search.searchQuery ?? base.searchQuery,
+      searchType: search.searchType ?? base.searchType,
+    };
+  };
+
+  // Load initial state from localStorage if persistence is enabled
+  const getBaseInitialState = (): TableState => {
     if (persistState && typeof window !== 'undefined') {
       try {
         const stored = getStorage().getItem(STORAGE_KEY);
@@ -108,6 +146,11 @@ export function useTableState(options: UseTableStateOptions) {
   };
 
   const [state, setState] = useState<TableState>(getInitialState);
+
+  useEffect(() => {
+    if (typeof window === 'undefined') return;
+    writeStoredSearch(tableId, { searchQuery: state.searchQuery, searchType: state.searchType });
+  }, [tableId, state.searchQuery, state.searchType]);
 
   // Persist state to localStorage whenever it changes
   useEffect(() => {

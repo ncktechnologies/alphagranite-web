@@ -1,4 +1,5 @@
 // pages/reports/RedosReport.tsx
+import { useSessionState } from '@/hooks/use-session-state';
 import { useEffect, useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
@@ -87,8 +88,8 @@ export function RedosReport() {
     const [sorting, setSorting] = useState<SortingState>([]);
     const [updateModalOpen, setUpdateModalOpen] = useState(false);
     const [selectedRow, setSelectedRow] = useState<RedoItem | null>(null);
-    const [searchType, setSearchType] = useState<'fab_id' | 'job_number' | 'job_name'>('fab_id');
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name'>('search-type:report-redos', 'fab_id');
+    const [searchQuery, setSearchQuery] = useSessionState('search:report-redos', '');
 
     const queryParams = useMemo(() => {
         const params: { from_date?: string; to_date?: string } = {};

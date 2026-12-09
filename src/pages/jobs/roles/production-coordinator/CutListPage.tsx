@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import React, { useState, useMemo } from 'react';
 import { format } from 'date-fns';
 import { Container } from '@/components/common/container';
@@ -18,8 +19,8 @@ const CutListPage = () => {
     const canToggleOnHold = isSuperAdmin || permissions.can_create; // On Hold toggle column
     const canExport = isSuperAdmin || permissions.can_read;         // Export CSV button (optional)
 
-    const [searchQuery, setSearchQuery] = useState('');
-    const [searchType, setSearchType] = useState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('fab_id');
+    const [searchQuery, setSearchQuery] = useSessionState('search:cut-list', '');
+    const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('search-type:cut-list', 'fab_id');
     const [dateFilter, setDateFilter] = useState('all');
     const [fabTypeFilter, setFabTypeFilter] = useState('all');
     const [salesPersonFilter, setSalesPersonFilter] = useState('all');

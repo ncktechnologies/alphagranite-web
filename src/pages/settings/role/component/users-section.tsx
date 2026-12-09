@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useEffect, useMemo, useState } from 'react';
 import {
   ColumnDef,
@@ -73,7 +74,7 @@ const UsersSection = ({ role }: UsersSectionProps) => {
     { id: 'dateInvited', desc: true },
   ]);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-  const [searchQuery, setSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useSessionState('search:users', '');
   const members = useMemo<RoleMember[]>(() => {
     const rawMembers = role.members as RoleMember[] | RoleMembersCollection | undefined;
     if (Array.isArray(rawMembers)) {

@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { Link } from 'react-router-dom';
 import React, { useMemo, useState } from 'react';
 import {
@@ -121,8 +122,8 @@ const JobStatusTable: React.FC<JobStatusTableProps> = ({ isLoading: externalLoad
     // ── State ────────────────────────────────────────────
     const [sorting, setSorting] = useState<SortingState>([]);
     const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
-    const [searchQuery, setSearchQuery] = useState('');
-    const [searchType, setSearchType] = useState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('fab_id');
+    const [searchQuery, setSearchQuery] = useSessionState('search:job-status', '');
+    const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('search-type:job-status', 'fab_id');
     const [fabTypeFilter, setFabTypeFilter] = useState<string>('all');
     const [salesPersonFilter, setSalesPersonFilter] = useState<string>('all');
     const [dateRange, setDateRange] = useState<DateRange | undefined>();

@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import React, { Fragment, useMemo, useState } from 'react';
 import { flexRender } from '@tanstack/react-table';
 import {
@@ -102,7 +103,7 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
 
     const [sorting, setSorting] = useState<SortingState>([]);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-    const [searchTypes, setSearchTypes] = useState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('fab_id');
+    const [searchTypes, setSearchTypes] = useSessionState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('search-type:shop-resurface', 'fab_id');
     const [tempDateRange, setTempDateRange] = useState<DateRange | undefined>(undefined);
     const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
     const [salesPersonFilter, setSalesPersonFilter] = useState<string>('all');

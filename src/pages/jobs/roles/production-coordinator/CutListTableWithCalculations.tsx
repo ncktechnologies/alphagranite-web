@@ -1,4 +1,5 @@
 'use client'
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import {
     ColumnDef,
@@ -237,8 +238,8 @@ export const CutListTableWithCalculations = ({
 
     // ── Local fallback state ──────────────────────────────────────────────────
     const [localPagination, setLocalPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
-    const [localSearchQuery, setLocalSearchQuery] = useState('');
-    const [localSearchType, setLocalSearchType] = useState<'fab_id' | 'job_number' | 'job_name'>('fab_id');
+    const [localSearchQuery, setLocalSearchQuery] = useSessionState('search:cut-list-calc', '');
+    const [localSearchType, setLocalSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name'>('search-type:cut-list-calc', 'fab_id');
     const [localDateFilter, setLocalDateFilter] = useState<string>('all');
     const [localFabTypeFilter, setLocalFabTypeFilter] = useState<string>('all');
     const [localSalesPersonFilter, setLocalSalesPersonFilter] = useState<string>('all');

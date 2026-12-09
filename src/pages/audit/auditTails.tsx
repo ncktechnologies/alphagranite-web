@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useState, useMemo, useEffect } from 'react';
 import { useGetAuditTrailsQuery, useGetAuditSummaryQuery, useGetAuditByIdQuery } from '@/store/api/audit';
 import { DataGrid } from '@/components/ui/data-grid';
@@ -74,7 +75,7 @@ interface AuditTrail {
 // ─── Component ──────────────────────────────────────────────────────────────
 export function AuditTrails() {
   // ── Filter states ──────────────────────────────────────────────────────
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useSessionState('search:audit-trail', '');
   const [page, setPage] = useState(1);
   const [pageSize, setPageSize] = useState(100); // ✅ default 100
   const [userId, setUserId] = useState<string>('all');

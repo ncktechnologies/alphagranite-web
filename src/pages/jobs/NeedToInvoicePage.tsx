@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useState, useMemo, useEffect } from 'react';
 import {
   ColumnDef,
@@ -106,8 +107,8 @@ export const NeedToInvoicePage = () => {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [invoicedRowSelection, setInvoicedRowSelection] = useState<RowSelectionState>({});
 
-  const [searchQuery, setSearchQuery] = useState('');
-  const [invoicedSearchQuery, setInvoicedSearchQuery] = useState('');
+  const [searchQuery, setSearchQuery] = useSessionState('search:need-to-invoice', '');
+  const [invoicedSearchQuery, setInvoicedSearchQuery] = useSessionState('search:invoiced', '');
 
   const [selectedStatus, setSelectedStatus] = useState<string>('all');
   const [invoicedSelectedStatus, setInvoicedSelectedStatus] = useState<string>('all');

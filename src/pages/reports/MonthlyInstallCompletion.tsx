@@ -1,4 +1,5 @@
 // pages/reports/MonthlyInstallCompletion.tsx
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
@@ -16,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { exportTableToCSV } from '@/lib/exportToCsv';
+import { isIdentifierKey } from '@/lib/identifier-fields';
 import { cn } from '@/lib/utils';
 import { UpdateMonthlyInstallModal } from './component/MonthlyInstallModal';
 import { getFabIdLink, getJobNameLink, getJobNumberLink, renderLink } from '@/lib/reportLinks';
@@ -91,8 +93,8 @@ export function MonthlyInstallCompletionReport() {
     const [sorting, setSorting] = useState<SortingState>([]);
 
     // Search (client‑side) with type selector
-    const [searchType, setSearchType] = useState<'fab_id' | 'job_number' | 'job_name'>('fab_id');
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name'>('search-type:report-monthly-install', 'fab_id');
+    const [searchQuery, setSearchQuery] = useSessionState('search:report-monthly-install', '');
 
     // Fab type filter (backend)
     const [fabTypeFilter, setFabTypeFilter] = useState<string>('all');
@@ -237,7 +239,7 @@ export function MonthlyInstallCompletionReport() {
             const headerTitle = HEADER_OVERRIDES[key] || key.replace(/_/g, ' ').toUpperCase();
             const isCurrency = CURRENCY_COLUMNS.has(key) || key.includes('revenue') || key === 'gp' || key === 'cost_of_stone';
             const isDateField = key === 'install_date';
-            const isNumberField = !isCurrency && !isDateField;
+            const isNumberField = !isCurrency && !isDateField && !isIdentifierKey(key);
 
             return {
                 accessorKey: key,
@@ -253,7 +255,7 @@ export function MonthlyInstallCompletionReport() {
                         if (key === 'cost_of_stone') return <span className="font-semibold">${row.original.cost_of_stone?.toFixed(2)}</span>;
                         if (key === 'gp') return <span className="font-semibold">${row.original.gp?.toFixed(2)}</span>;
                         if (key === 'revenue_per_sq_ft') return <span className="font-semibold">—</span>;
-                        if (typeof row.original[key] === 'number') {
+                        if (typeof row.original[key] === 'number' && !isIdentifierKey(key)) {
                             return <span className="font-semibold">{row.original[key]?.toFixed(2)}</span>;
                         }
                         return null;
@@ -262,7 +264,7 @@ export function MonthlyInstallCompletionReport() {
                     if (isDateField && val) {
                         try { val = format(new Date(val), 'MMM dd, yyyy'); } catch { }
                     }
-                    if (typeof val === 'number') {
+                    if (typeof val === 'number' && !isIdentifierKey(key)) {
                         if (isCurrency) {
                             return <span className="text-sm">${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>;
                         }
@@ -281,7 +283,7 @@ export function MonthlyInstallCompletionReport() {
                             if (key === 'cost_of_stone') return formatCurrency(row.cost_of_stone);
                             if (key === 'gp') return formatCurrency(row.gp);
                             if (key === 'revenue_per_sq_ft') return '—';
-                            if (typeof row[key] === 'number') return (row[key] ?? 0).toFixed(2);
+                            if (typeof row[key] === 'number' && !isIdentifierKey(key)) return (row[key] ?? 0).toFixed(2);
                             return '';
                         }
                         if (value == null) return '-';

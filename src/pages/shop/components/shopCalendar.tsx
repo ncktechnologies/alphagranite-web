@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import React, { useState, useMemo, useEffect, useCallback, useRef } from 'react';
 import { useNavigate } from 'react-router-dom';
 import { Command, CommandEmpty, CommandGroup, CommandInput, CommandItem, CommandList } from '@/components/ui/command';
@@ -397,8 +398,8 @@ const ShopCalendarPage: React.FC = () => {
   const [createPlanFabId, setCreatePlanFabId] = useState('');
   const [datePickerOpen, setDatePickerOpen] = useState(false);
 
-  const [searchFabId, setSearchFabId] = useState('');
-  const [searchType, setSearchType] = useState<'fab_id' | 'job_number'>('fab_id');
+  const [searchFabId, setSearchFabId] = useSessionState('search:shop-calendar', '');
+  const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number'>('search-type:shop-calendar', 'fab_id');
   const [filterFabType, setFilterFabType] = useState('');
   const [filterWorkstation, setFilterWorkstation] = useState<string[]>([]);
   const [filterOperator, setFilterOperator] = useState<string[]>([]);

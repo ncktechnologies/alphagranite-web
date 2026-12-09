@@ -1,4 +1,5 @@
 // components/RolesSection.tsx
+import { useSessionState } from '@/hooks/use-session-state';
 import { Fragment, useState, useEffect, useMemo } from 'react';
 import { Container } from '@/components/common/container';
 import { PageMenu } from '../page-menu';
@@ -18,7 +19,7 @@ export const RolesSection = () => {
   const [viewMode, setViewMode] = useState<ViewMode>('details');
   const [selectedRoleId, setSelectedRoleId] = useState<number | null>(null);
   const [isDeleted, setIsDeleted] = useState(false);
-  const [search, setSearch] = useState('');
+  const [search, setSearch] = useSessionState('search:roles', '');
   const [statusFilter, setStatusFilter] = useState<StatusFilter>('all');
 
   // API hooks

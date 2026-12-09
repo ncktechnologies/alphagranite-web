@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import {
     ColumnDef,
@@ -116,7 +117,7 @@ export const CutListTable = ({
         pageSize: 25,
     });
     const [sorting, setSorting] = useState<SortingState>([]);
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useSessionState('search:cut-list-table', '');
     const [dateFilter, setDateFilter] = useState<string>('all');
     const [fabTypeFilter, setFabTypeFilter] = useState<string>('all');
     const [salesPersonFilter, setSalesPersonFilter] = useState<string>('all');

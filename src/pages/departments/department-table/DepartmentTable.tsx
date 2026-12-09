@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import {
     ColumnDef,
@@ -68,7 +69,7 @@ const DepartmentTable = ({ employees }: employeeProps) => {
     });
     const [sorting, setSorting] = useState<SortingState>([]);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchQuery, setSearchQuery] = useSessionState('search:departments', '');
 
     const filteredData = useMemo(() => {
         if (!searchQuery) return employees;

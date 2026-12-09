@@ -1,4 +1,5 @@
 // pages/reports/MonthlyCutCompletion.tsx
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
@@ -16,6 +17,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { exportTableToCSV } from '@/lib/exportToCsv';
+import { isIdentifierKey } from '@/lib/identifier-fields';
 import { cn } from '@/lib/utils';
 import { UpdateMonthlyCutModal } from './component/MonthlyCutModal';
 import { getFabIdLink, getJobNameLink, getJobNumberLink, renderLink } from '@/lib/reportLinks';
@@ -59,8 +61,8 @@ export function MonthlyCutCompletionReport() {
     const [selectedRow, setSelectedRow] = useState<any>(null);
     const [fabTypeFilter, setFabTypeFilter] = useState<string>('all');
     // Client-side filters
-    const [searchType, setSearchType] = useState<'fab_id' | 'job_number' | 'job_name'>('fab_id');
-    const [searchQuery, setSearchQuery] = useState('');
+    const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name'>('search-type:report-monthly-cut', 'fab_id');
+    const [searchQuery, setSearchQuery] = useSessionState('search:report-monthly-cut', '');
     const { data: fabTypesData } = useGetFabTypesQuery();
     const fabTypes = useMemo(() => {
         if (!fabTypesData) return [];
@@ -202,7 +204,7 @@ export function MonthlyCutCompletionReport() {
                         if (key === 'revenue') return <span className="font-semibold">${row.original.revenue?.toFixed(2)}</span>;
                         if (key === 'gp') return <span className="font-semibold">${row.original.gp?.toFixed(2)}</span>;
                         if (key === 'cost_of_stone') return <span className="font-semibold">${row.original.cost_of_stone?.toFixed(2)}</span>;
-                        if (typeof row.original[key] === 'number') {
+                        if (typeof row.original[key] === 'number' && !isIdentifierKey(key)) {
                             return <span className="font-semibold">{row.original[key]?.toFixed(2)}</span>;
                         }
                         return null;
@@ -211,7 +213,7 @@ export function MonthlyCutCompletionReport() {
                     if (key === 'install_date' && val) {
                         try { val = format(new Date(val), 'MMM dd, yyyy'); } catch { }
                     }
-                    if (typeof val === 'number') {
+                    if (typeof val === 'number' && !isIdentifierKey(key)) {
                         if (isCurrency) {
                             return <span className="text-sm">${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>;
                         }

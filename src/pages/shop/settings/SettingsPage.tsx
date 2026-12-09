@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { SHOP_NAV } from '@/config/menu.config';
 import { Station, ViewMode } from '@/config/types';
 import React, { Fragment, useMemo, useState, useEffect } from 'react'
@@ -47,9 +48,9 @@ function SettingsPage() {
     const [editingDescription, setEditingDescription] = useState('');
     const [editingIsActive, setEditingIsActive] = useState<boolean>(true);
     const [workstationStatusFilter, setWorkstationStatusFilter] = useState<StationStatusFilter>('all');
-    const [workstationSearch, setWorkstationSearch] = useState('');
+    const [workstationSearch, setWorkstationSearch] = useSessionState('search:shop-settings-workstations', '');
     const [activityStatusFilter, setActivityStatusFilter] = useState<StatusFilter>('all');
-    const [activitySearch, setActivitySearch] = useState('');
+    const [activitySearch, setActivitySearch] = useSessionState('search:shop-settings-activities', '');
 
     // Stone types state
     const [selectedStoneTypeId, setSelectedStoneTypeId] = useState<number | null>(null);

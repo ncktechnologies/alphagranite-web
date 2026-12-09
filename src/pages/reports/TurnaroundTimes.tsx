@@ -16,6 +16,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { exportTableToCSV } from '@/lib/exportToCsv';
+import { isIdentifierKey } from '@/lib/identifier-fields';
 import { cn } from '@/lib/utils';
 import { getFabIdLink, getJobNumberLink, renderLink } from '@/lib/reportLinks';
 import { FabInfoCell } from '@/components/common/fabInfo';
@@ -223,7 +224,7 @@ export function TurnaroundTimesReport() {
                         if (isDateField && val) {
                             try { val = format(new Date(val), 'MMM dd, yyyy'); } catch {}
                         }
-                        if (typeof val === 'number') val = val.toLocaleString();
+                        if (typeof val === 'number' && !isIdentifierKey(key)) val = val.toLocaleString();
                         if (val == null) return <span className="text-sm">-</span>;
                         return <span className="text-sm">{val}</span>;
                     },

@@ -96,7 +96,7 @@ export function ResurfacingPage() {
 
     // Use independent table state for predraft table
     const tableState = useTableState({
-        tableId: 'resurfacing-table',
+        tableId: 'resurfacing-completion-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
         persistState: false,

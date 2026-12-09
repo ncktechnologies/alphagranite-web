@@ -14,6 +14,7 @@ import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { exportTableToCSV } from '@/lib/exportToCsv';
+import { isIdentifierKey } from '@/lib/identifier-fields';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BackButton } from '@/components/common/BackButton';
@@ -137,7 +138,7 @@ export function DailyCompletion() {
                         val = format(localDate, 'MMM dd, yyyy');
                     } catch { }
                 }
-                if (typeof val === 'number') {
+                if (typeof val === 'number' && !isIdentifierKey(key)) {
                     // Format currency for GP, revenue, etc.
                     if (currencyColumns.has(key)) {
                         return <span className="text-sm">${val.toLocaleString(undefined, { minimumFractionDigits: 2 })}</span>;

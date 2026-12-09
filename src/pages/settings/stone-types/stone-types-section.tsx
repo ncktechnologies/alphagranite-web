@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { Fragment, useEffect, useMemo, useState, type ReactNode } from 'react';
 import { Container } from '@/components/common/container';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
@@ -181,7 +182,7 @@ export function StoneTypesSection() {
     const [newStoneTypeName, setNewStoneTypeName] = useState('');
     const [newStoneTypeDesc, setNewStoneTypeDesc] = useState('');
     const [editingStoneTypeId, setEditingStoneTypeId] = useState<number | null>(null);
-    const [stoneTypeSearch, setStoneTypeSearch] = useState('');
+    const [stoneTypeSearch, setStoneTypeSearch] = useSessionState('search:stone-types', '');
 
     // Stone colors state
     const [selectedStoneTypeId, setSelectedStoneTypeId] = useState<string>('all');
@@ -191,8 +192,8 @@ export function StoneTypesSection() {
     const [newStoneColorName, setNewStoneColorName] = useState('');
     const [newStoneColorCode, setNewStoneColorCode] = useState('');
     const [editingStoneColorId, setEditingStoneColorId] = useState<number | null>(null);
-    const [colorSearchInput, setColorSearchInput] = useState('');
-    const [colorSearch, setColorSearch] = useState('');
+    const [colorSearchInput, setColorSearchInput] = useSessionState('search:stone-colors', '');
+    const [colorSearch, setColorSearch] = useState(() => colorSearchInput.trim());
     const [colorPageSize, setColorPageSize] = useState(COLOR_PAGE_SIZES[1]);
     // The page belongs to one set of filters; changing any filter starts again at the first page.
     const colorFilterKey = JSON.stringify([selectedStoneTypeId, stoneColorStatusFilter, colorSearch, colorPageSize]);

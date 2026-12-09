@@ -1,3 +1,4 @@
+import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { useNavigate } from 'react-router';
@@ -73,8 +74,8 @@ interface ShopRevisionTableProps {
 export const ShopRevisionTable = ({ canViewDetails = false, canExport = false }: ShopRevisionTableProps) => {
   const navigate = useNavigate();
   const [sorting, setSorting] = useState<SortingState>([]);
-  const [searchQuery, setSearchQuery] = useState('');
-  const [searchType, setSearchType] = useState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('fab_id');
+  const [searchQuery, setSearchQuery] = useSessionState('search:shop-revisions', '');
+  const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('search-type:shop-revisions', 'fab_id');
 
   const { data, isLoading } = useGetShopRevisionFabsQuery();
 
