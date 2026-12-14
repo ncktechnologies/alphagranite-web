@@ -204,7 +204,8 @@ export const RevisionModal = ({
         fab_id: Number(fabId),
         revision_type: values.revisionType,
         requested_by: currentUser?.id,
-        revision_notes: values.reason
+        // What Sales asks for is the reason; revision_notes is the revisor's reply.
+        revision_reason: values.reason
       }).unwrap();
 
       // Then, set review needed to yes with revision reason and file IDs

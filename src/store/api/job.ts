@@ -775,6 +775,7 @@ export interface SlabSmithResponse {
 export interface RevisionCreate {
     fab_id: number;
     revision_type: string;
+    revision_reason?: string;
     requested_by: number;
     assigned_to?: number;
     scheduled_start_date?: string;
