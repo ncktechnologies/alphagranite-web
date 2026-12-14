@@ -57,6 +57,7 @@ const SALES_COLUMNS = [
     { key: 'revision_reason', label: 'REVISION REASON' },
     { key: 'revision_notes', label: 'REVISION NOTES' },
     { key: 'requested_by_name', label: 'REQUESTED BY' },
+    { key: 'original_drafter_name', label: 'ORIGINAL DRAFTER' },
     { key: 'created_at', label: 'CREATED AT', isDate: true },
 ];
 
@@ -71,6 +72,7 @@ const SHOP_COLUMNS = [
     { key: 'revision_notes', label: 'NOTES' },
     { key: 'revision_feedback', label: 'FEEDBACK' },
     { key: 'requested_by_name', label: 'REQUESTED BY' },
+    { key: 'original_drafter_name', label: 'ORIGINAL DRAFTER' },
     { key: 'created_at', label: 'CREATED AT', isDate: true },
     { key: 'revision_completed', label: 'COMPLETED', isBoolean: true },
     { key: 'completed_at', label: 'COMPLETED AT', isDate: true },
