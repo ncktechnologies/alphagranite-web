@@ -10,6 +10,8 @@ import {
 } from '@/components/ui/tooltip';
 import { ImageInput, ImageInputFile } from '@/components/image-input';
 
+const PLACEHOLDER_URL = toAbsoluteUrl('/images/app/user-line.svg');
+
 // AvatarInput.tsx
 interface AvatarInputProps {
   onFileChange?: (file: File | null) => void;
@@ -27,7 +29,7 @@ export function AvatarInput({
     if (defaultImageUrl) {
       return [{ dataURL: defaultImageUrl }];
     }
-    return [{ dataURL: toAbsoluteUrl('/images/app/user-line.svg') }];
+    return [{ dataURL: PLACEHOLDER_URL }];
   });
 
   // Update internal state when defaultImageUrl changes (e.g., when editing different employee)
@@ -35,7 +37,7 @@ export function AvatarInput({
     if (defaultImageUrl) {
       setAvatar([{ dataURL: defaultImageUrl }]);
     } else {
-      setAvatar([{ dataURL: toAbsoluteUrl('/images/app/user-line.svg') }]);
+      setAvatar([{ dataURL: PLACEHOLDER_URL }]);
     }
   }, [defaultImageUrl]);
 
@@ -58,7 +60,19 @@ export function AvatarInput({
           style={{ cursor: disabled ? 'default' : 'pointer' }}
         >
           <div className="rounded-full overflow-hidden h-full w-full bg-muted bg-cover bg-center flex items-center justify-center">
-            {avatar.length > 0 && <img src={avatar[0].dataURL} alt="avatar"  className='size-full'/>}
+            {avatar.length > 0 && (
+              <img
+                src={avatar[0].dataURL}
+                alt="avatar"
+                className="size-full"
+                onError={() => {
+                  // Missing/unreachable photo: show the placeholder instead of a broken image
+                  if (avatar[0].dataURL !== PLACEHOLDER_URL) {
+                    setAvatar([{ dataURL: PLACEHOLDER_URL }]);
+                  }
+                }}
+              />
+            )}
             {!disabled && (
               <div className="flex items-center justify-center cursor-pointer rounded-full right-0 bottom-0 bg-primary p-2 absolute">
                 <img src="/images/app/camera-line.svg" alt="" />
