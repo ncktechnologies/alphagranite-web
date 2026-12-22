@@ -41,6 +41,8 @@ import { DateTimePicker } from "@/components/ui/date-time-picker";
 import { useGetRolesQuery } from "@/store/api/role";
 import { useGetEmployeesQuery } from "@/store/api/employee";
 import Popup from "@/components/ui/popup";
+import { calendarDay, installBeforeShopCompletion } from "@/lib/install-date-warning";
+import { InstallDateWarningPopup } from "../../install-scheduling/components/InstallDateWarningPopup";
 import { Input } from "@/components/ui/input";
 import { cn } from "@/lib/utils";
 
@@ -400,7 +402,7 @@ export function InstallChecklistForm({ fabId, showCompletionFields = false }: In
     }
   }, [fabId, selectedExtraCrewIds, createFabNote, createInstallScheduling, updateInstallScheduling, updateFabStage, createInstallCompletion, updateInstallCompletion, installData, completionData, getExtraCrewPayload, navigate, refetchInstall, refetchCompletion]);
 
-  const onSubmit = useCallback(async (values: InstallChecklistData) => {
+  const proceedSubmit = useCallback(async (values: InstallChecklistData) => {
     if (values.install_completed) {
       setPendingValues(values);
       setShowConfirmModal(true);
@@ -408,6 +410,19 @@ export function InstallChecklistForm({ fabId, showCompletionFields = false }: In
     }
     await doSubmit(values);
   }, [doSubmit]);
+
+  // P2-01: an install day before the shop's est. completion day asks before saving.
+  // Only when the install date is being set or changed, not on every save.
+  const [earlyInstall, setEarlyInstall] = useState<{ values: InstallChecklistData; shopDay: string } | null>(null);
+  const onSubmit = useCallback(async (values: InstallChecklistData) => {
+    const savedInstall = installData?.data ?? installData;
+    const shopDay = installBeforeShopCompletion(values.scheduled_install_date, (fabData as { shop_est_completion_date?: string | null } | undefined)?.shop_est_completion_date);
+    if (shopDay && calendarDay(values.scheduled_install_date) !== calendarDay(savedInstall?.scheduled_install_date)) {
+      setEarlyInstall({ values, shopDay });
+      return;
+    }
+    await proceedSubmit(values);
+  }, [installData, fabData, proceedSubmit]);
 
   const handleConfirmProceed = useCallback(async () => {
     if (pendingValues) {
@@ -574,6 +589,17 @@ export function InstallChecklistForm({ fabId, showCompletionFields = false }: In
           </div>
         </form>
       </Form>
+
+      <InstallDateWarningPopup
+        shopDay={earlyInstall?.shopDay ?? null}
+        isSubmitting={isSubmitting}
+        onCancel={() => setEarlyInstall(null)}
+        onContinue={() => {
+          const values = earlyInstall?.values;
+          setEarlyInstall(null);
+          if (values) void proceedSubmit(values);
+        }}
+      />
 
       <Popup
         isOpen={showConfirmModal}
