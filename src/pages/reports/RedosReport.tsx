@@ -43,7 +43,7 @@ interface RedoItem {
     cost_per_sqft: number | null;
     redo_total_sqft: number;
     total_cost: number | null;
-    cost_of_stone: number;
+    cost_of_stone: number | null; // null = not entered (or cleared); shown as '-', left out of totals
     redo_department: number | null;
     redo_requested_by: number | null;
     department: string | null;
@@ -126,7 +126,7 @@ export function RedosReport() {
         return {
             sqft: filteredRows.reduce((sum, r) => sum + r.sqft, 0),
             total_cost: filteredRows.reduce((sum, r) => sum + (r.total_cost || 0), 0),
-            cost_of_stone: filteredRows.reduce((sum, r) => sum + r.cost_of_stone, 0),
+            cost_of_stone: filteredRows.reduce((sum, r) => sum + (r.cost_of_stone ?? 0), 0),
         };
     }, [filteredRows]);
 
