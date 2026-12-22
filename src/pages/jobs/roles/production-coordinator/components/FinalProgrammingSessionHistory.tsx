@@ -1,5 +1,6 @@
 // FinalProgrammingSessionHistory.tsx
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
+import { sessionActionUserName } from '@/lib/session-history';
 import { useGetFinalProgrammingSessionHistoryQuery } from '@/store/api/job';
 import { Clock, Play, Pause, Square, CheckCircle } from 'lucide-react';
 import { useEffect } from 'react';
@@ -9,6 +10,8 @@ interface SessionHistoryProps {
 }
 
 interface SessionActionItem {
+    user_id?: number | null;
+    user_name?: string | null;
     timestamp: string;
     action: 'start' | 'pause' | 'resume' | 'end' | 'on_hold';
     note: string | null;
@@ -17,6 +20,8 @@ interface SessionActionItem {
 }
 
 interface FinalProgrammingSession {
+    user_name?: string | null;
+    drafter_name?: string | null;
     session_id: number;
     fab_id: number;
     user_id: number;
@@ -114,7 +119,8 @@ export const FinalProgrammingSessionHistory = ({ fabId }: SessionHistoryProps) =
     const allHistory = sessionsData.flatMap(session =>
         (session.notes || []).map(note => ({
             ...note,
-            user_id: session.user_id,
+            user_id: note.user_id ?? session.user_id,
+            user_name: sessionActionUserName(note, session),
         }))
     ).sort((a, b) => new Date(b.timestamp).getTime() - new Date(a.timestamp).getTime());
 
@@ -141,6 +147,9 @@ export const FinalProgrammingSessionHistory = ({ fabId }: SessionHistoryProps) =
                                 <div className="flex items-center gap-2 mb-1">
                                     {getActionBadge(item.action)}
                                     <span className="text-sm text-muted-foreground">{formatTimestamp(item.timestamp)}</span>
+                                    {item.user_name && (
+                                        <span className="text-sm text-secondary-foreground">by <span className="font-medium">{item.user_name}</span></span>
+                                    )}
                                 </div>
 
                                 <div className="flex flex-wrap gap-4 mt-2 text-sm">
