@@ -1,7 +1,9 @@
 import { useCallback, useEffect, useMemo, useState } from 'react';
 import {
   ArrowRight,
+  Briefcase,
   CornerDownLeft,
+  Loader2,
   History,
   Keyboard,
   LogOut,
@@ -21,6 +23,7 @@ import { useIsMobile } from '@/hooks/use-mobile';
 import { useUiPreferences } from '@/hooks/use-ui-preferences';
 import { OPEN_COMMAND_PALETTE_EVENT, isTypingTarget, MOD_KEY, openShortcuts } from '@/lib/keyboard';
 import { useSettings } from '@/providers/settings-provider';
+import { useQuickSearchJobsQuery } from '@/store/api/job';
 import { logout } from '@/store/slice';
 import {
   CommandDialog,
@@ -42,8 +45,9 @@ function EntryIcon({ icon }: { icon?: MenuItem['icon'] }) {
 
 /**
  * Global command palette (⌘K / Ctrl+K, or "/").
- * Everything here is client-side: navigation is limited to menu entries the
- * user already has permission to see.
+ * Navigation is limited to menu entries the user already has permission to see.
+ * Typing two or more characters also searches jobs (job #, name or account) for
+ * users who can view jobs.
  */
 export function CommandPalette() {
   const [open, setOpen] = useState(false);
@@ -54,6 +58,23 @@ export function CommandPalette() {
   const { settings, storeOption } = useSettings();
   const { density, setDensity, recentPages } = useUiPreferences();
   const canCreateFab = usePermission('FAB IDs').canCreate;
+  const canSearchJobs = usePermission('jobs').canRead;
+
+  // Job search: debounced, only from two characters, and only while the palette is open.
+  const [query, setQuery] = useState('');
+  const [jobQuery, setJobQuery] = useState('');
+  useEffect(() => {
+    const timer = window.setTimeout(() => setJobQuery(query.trim()), 250);
+    return () => window.clearTimeout(timer);
+  }, [query]);
+  useEffect(() => {
+    if (!open) setQuery('');
+  }, [open]);
+  const searchingJobs = open && canSearchJobs && jobQuery.length >= 2;
+  const { currentData: jobResults = [], isFetching: jobsLoading } = useQuickSearchJobsQuery(
+    { q: jobQuery, limit: 8 },
+    { skip: !searchingJobs },
+  );
 
   const mainMenu = useFilteredMenu();
   const settingsMenu = useFilteredMenu(SETTINGS_NAV);
@@ -112,7 +133,12 @@ export function CommandPalette() {
       onOpenChange={setOpen}
       className="sm:max-w-[640px] top-[12vh] translate-y-0"
     >
-      <CommandInput placeholder="Search pages, actions and settings…" className="h-12 text-[16px]" />
+      <CommandInput
+        value={query}
+        onValueChange={setQuery}
+        placeholder={canSearchJobs ? 'Search jobs, pages, actions and settings…' : 'Search pages, actions and settings…'}
+        className="h-12 text-[16px]"
+      />
       <CommandList className="max-h-[min(60vh,440px)] py-1">
         <CommandEmpty>
           <div className="flex flex-col items-center gap-1 py-4">
@@ -120,6 +146,35 @@ export function CommandPalette() {
             <span className="text-xs text-muted-foreground">Try a page name like “Shop” or “Reports”.</span>
           </div>
         </CommandEmpty>
+
+        {searchingJobs && (jobsLoading || jobResults.length > 0) && (
+          <CommandGroup heading="Jobs">
+            {jobsLoading && jobResults.length === 0 ? (
+              <CommandItem disabled value="searching jobs" keywords={[query]}>
+                <Loader2 className="animate-spin text-muted-foreground" />
+                Searching jobs…
+              </CommandItem>
+            ) : (
+              jobResults.map((job) => (
+                <CommandItem
+                  key={`job-${job.id}`}
+                  value={`job ${job.id} ${job.job_number} ${job.name}`}
+                  // The server already matched these; the typed text as a keyword keeps
+                  // cmdk's own filter from hiding them (and keeps them selectable).
+                  keywords={[query, job.account_name ?? '']}
+                  onSelect={() => run(() => navigate(`/job/details/${job.id}`))}
+                >
+                  <Briefcase className="text-muted-foreground" />
+                  <span className="shrink-0 font-medium">{job.job_number}</span>
+                  <span className="truncate">{job.name}</span>
+                  {job.account_name && (
+                    <span className="ms-auto truncate text-xs text-muted-foreground">{job.account_name}</span>
+                  )}
+                </CommandItem>
+              ))
+            )}
+          </CommandGroup>
+        )}
 
         {canCreateFab && (
           <CommandGroup heading="Quick actions">

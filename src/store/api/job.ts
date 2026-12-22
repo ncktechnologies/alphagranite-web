@@ -354,6 +354,13 @@ export interface EdgeCreate {
     description?: string;
 }
 
+export interface JobQuickSearchResult {
+    id: number;
+    job_number: string;
+    name: string;
+    account_name: string | null;
+}
+
 export interface JobListParams {
     skip?: number;
     limit?: number;
@@ -970,6 +977,13 @@ export const jobApi = createApi({
             // Sales people who have at least one job (Manage Jobs filter, P2-07)
             getJobSalesPersons: build.query<{ id: number; name: string }[], void>({
                 query: () => ({ url: "/jobs/sales-persons", method: "get" }),
+                transformResponse: (response: any) => (Array.isArray(response?.data) ? response.data : []),
+                providesTags: ["Job"],
+            }),
+
+            // Header search (Cmd/Ctrl-K): jobs by number, name or account.
+            quickSearchJobs: build.query<JobQuickSearchResult[], { q: string; limit?: number }>({
+                query: ({ q, limit = 8 }) => ({ url: "/jobs/quick-search", method: "get", params: { q, limit } }),
                 transformResponse: (response: any) => (Array.isArray(response?.data) ? response.data : []),
                 providesTags: ["Job"],
             }),
@@ -2758,6 +2772,7 @@ export const jobApi = createApi({
 export const {
     useGetJobsQuery,
     useGetJobSalesPersonsQuery,
+    useQuickSearchJobsQuery,
     useGetJobsByAccountQuery, // Export the new hook
     useGetJobByIdQuery,
     useCreateJobMutation,
