@@ -187,11 +187,12 @@ const ShopEstDateField: React.FC<{ value: string | undefined; fabId: number; onS
 
     useEffect(() => { setEditedDate(parseDateForDisplay(value)); }, [value]);
 
-    const handleSave = async () => {
+    // date === null clears the date (P1-08): the job went wrong and nobody knows when the shop will get to it.
+    const handleSave = async (date: Date | null | undefined = editedDate) => {
         setIsSaving(true);
         try {
-            await updateFab({ id: fabId, data: { shop_est_completion_date: editedDate ? formatDate(editedDate) : null } }).unwrap();
-            toast.success('Shop est. completion date updated.');
+            await updateFab({ id: fabId, data: { shop_est_completion_date: date ? formatDate(date) : null } }).unwrap();
+            toast.success(date ? 'Shop est. completion date updated.' : 'Shop est. completion date cleared.');
             setIsEditing(false);
             onSaved();
         } catch (error: any) {
@@ -208,7 +209,7 @@ const ShopEstDateField: React.FC<{ value: string | undefined; fabId: number; onS
                 <p className="text-xs text-muted-foreground uppercase tracking-wide font-normal">Shop Est. Completion</p>
                 <DateTimePicker mode="date" value={editedDate} onChange={d => setEditedDate(d)} />
                 <div className="flex gap-2">
-                    <Button size="sm" className="flex-1 h-8 text-xs" onClick={handleSave} disabled={isSaving}>
+                    <Button size="sm" className="flex-1 h-8 text-xs" onClick={() => handleSave()} disabled={isSaving}>
                         {isSaving ? <LoaderCircle className="h-3 w-3 animate-spin" /> : 'Save'}
                     </Button>
                     <Button size="sm" variant="outline" className="flex-1 h-8 text-xs"
@@ -217,6 +218,12 @@ const ShopEstDateField: React.FC<{ value: string | undefined; fabId: number; onS
                         Cancel
                     </Button>
                 </div>
+                {value && (
+                    <Button size="sm" variant="ghost" className="w-full h-8 text-xs text-destructive hover:text-destructive"
+                        onClick={() => handleSave(null)} disabled={isSaving}>
+                        Clear date
+                    </Button>
+                )}
             </div>
         );
     }
