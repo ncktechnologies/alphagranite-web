@@ -1,6 +1,7 @@
 "use client"
 
-import { useState, useEffect, useRef } from 'react';
+import { useState, useEffect, useRef, useCallback } from 'react';
+import { useAutoSelectSingleOption } from '@/hooks/use-auto-select-single-option';
 import { useForm } from 'react-hook-form';
 import { zodResolver } from '@hookform/resolvers/zod';
 import { z } from 'zod';
@@ -316,6 +317,20 @@ const NewFabIdForm = () => {
   const isEffectiveJobsLoading = selectedAccountId ? isAccountJobsLoading : isLoadingJobs;
   const isEffectiveJobsError = selectedAccountId ? isAccountJobsError : isJobsError;
 
+  // P1-05: an account with a single Active job has nothing to choose, so pick it.
+  // Setting the job number lets the auto-population effect below fill in the rest.
+  const selectOnlyJob = useCallback(
+    (jobNumber: string) => form.setValue('jobNumber', jobNumber, { shouldDirty: true, shouldValidate: true }),
+    [form],
+  );
+  useAutoSelectSingleOption({
+    options: Array.isArray(accountJobsData)
+      ? accountJobsData.map((job: { job_number?: string }) => job.job_number ?? '').filter(Boolean)
+      : undefined,
+    value: jobNumberValue || jobNameValue,
+    onSelect: selectOnlyJob,
+    enabled: !!selectedAccountId && !isAccountJobsLoading && !isAccountJobsError,
+  });
 
   // Get sales persons
   const {

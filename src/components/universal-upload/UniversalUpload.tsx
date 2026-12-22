@@ -9,6 +9,7 @@ import { toast } from 'sonner';
 import { Alert, AlertDescription } from '@/components/ui/alert';
 import { Label } from '@/components/ui/label';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { onlyOptionValue } from '@/lib/single-option';
 import { useTranslation } from '@/hooks/useTranslation';
 
 export interface UploadEndpoint {
@@ -86,10 +87,11 @@ export function UniversalUpload({
   const [uploading, setUploading] = useState(false);
   const [uploadProgress, setUploadProgress] = useState(0);
   // Initialize with default values if provided (useful when dropdowns are shown)
-  // With a single stage option there is nothing to choose, so preselect it.
-  const initialStage = defaultStage || (stages.length === 1 ? stages[0].value : '');
+  // A dropdown with a single option has nothing to choose, so preselect it (P1-05).
+  const initialStage = defaultStage || onlyOptionValue(stages.map((s) => s.value)) || '';
+  const initialFileType = defaultFileType || onlyOptionValue(fileTypes.map((f) => f.value)) || '';
   const [selectedStage, setSelectedStage] = useState<string>(initialStage);
-  const [selectedFileDesign, setSelectedFileDesign] = useState<string>(defaultFileType || '');
+  const [selectedFileDesign, setSelectedFileDesign] = useState<string>(initialFileType);
 
   const { t, translateStage, translateFileType, translateFileLabel } = useTranslation();
 
@@ -107,10 +109,10 @@ export function UniversalUpload({
   }, [initialStage, selectedStage]);
 
   useEffect(() => {
-    if (defaultFileType !== undefined && selectedFileDesign === '') {
-      setSelectedFileDesign(defaultFileType);
+    if (initialFileType && selectedFileDesign === '') {
+      setSelectedFileDesign(initialFileType);
     }
-  }, [defaultFileType, selectedFileDesign]);
+  }, [initialFileType, selectedFileDesign]);
 
   const onDrop = useCallback((acceptedFiles: File[]) => {
     const filesWithPreview = acceptedFiles.map(file => {
@@ -222,7 +224,7 @@ export function UniversalUpload({
 
       // Reset selections after successful upload (but keep defaults for next upload)
       if (showStageSelect) setSelectedStage(initialStage);
-      if (showFileTypeSelect) setSelectedFileDesign(defaultFileType || '');
+      if (showFileTypeSelect) setSelectedFileDesign(initialFileType);
 
       onUploadComplete?.();
       onClose?.();
