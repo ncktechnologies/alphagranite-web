@@ -1511,8 +1511,9 @@ export const JobSalesTable = ({
                                         onChange={e => setSearchQuery(e.target.value)}
                                         className="ps-9 w-[230px] h-[34px] rounded-s-none"
                                     />
-                                    {/* Hidden while the search results load, so clearing works straight away */}
-                                    {searchQuery && !isLoading && (
+                                    {/* Always shown while there is text: hiding it during a search made the
+                                        first click land on nothing, so clearing took several clicks (P1-11). */}
+                                    {searchQuery && (
                                         <Button
                                             mode="icon"
                                             variant="ghost"

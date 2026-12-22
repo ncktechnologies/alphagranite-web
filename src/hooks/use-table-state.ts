@@ -53,7 +53,7 @@ if (typeof window !== 'undefined') clearSessionTableStatesOnReload();
 type StoredSearch = Pick<TableState, 'searchQuery' | 'searchType'>;
 const searchStorageKey = (tableId: string) => `table-search-${tableId}`;
 
-function readStoredSearch(tableId: string): Partial<StoredSearch> {
+export function readStoredSearch(tableId: string): Partial<StoredSearch> {
   try {
     const stored = sessionStorage.getItem(searchStorageKey(tableId));
     return stored ? (JSON.parse(stored) as StoredSearch) : {};
@@ -62,7 +62,7 @@ function readStoredSearch(tableId: string): Partial<StoredSearch> {
   }
 }
 
-function writeStoredSearch(tableId: string, search: StoredSearch) {
+export function writeStoredSearch(tableId: string, search: StoredSearch) {
   try {
     if (search.searchQuery) {
       sessionStorage.setItem(searchStorageKey(tableId), JSON.stringify(search));
