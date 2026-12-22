@@ -283,7 +283,7 @@ export const axiosBaseQuery =
               duration: 10000,
               action: {
                 label: 'Open FAB',
-                onClick: () => window.location.assign(`${import.meta.env.BASE_URL.replace(/\/$/, '')}${timerPage}`),
+                onClick: () => window.location.assign(timerPage), // the app is served from /
               },
             });
           } else {
