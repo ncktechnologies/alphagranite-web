@@ -259,7 +259,7 @@ export function DraftRevisionPage() {
                 onAssignDrafterClick={handleAssignDrafterClick}
                 onReassignDrafterClick={handleReassignDrafterClick}
                 onReassignRevisorClick={handleReassignRevisorClick}
-                visibleColumns={['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'revision_reason', 'total_sq_ft', 'draft_notes', 'sales_person_name', 'revisor', 'revision_type', 'revision_notes', 'revision_completed', 'revision_note', 'timer_status']}
+                visibleColumns={['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'revision_reason', 'total_sq_ft', 'draft_notes', 'sales_person_name', 'revisor', 'revision_type', 'revision_notes', 'revision_note', 'timer_status']}
                 timerStatusTitle="REVISION Status"
                 canAddNote={canAddNote}
                 canToggleOnHold={canToggleOnHold}

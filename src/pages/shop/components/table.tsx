@@ -338,7 +338,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 />
             ),
             enableSorting: false,
-            size: 50,
+            size: 44,
             meta: { format: () => '' },
         },
         {
@@ -354,7 +354,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 );
             },
             enableSorting: true,
-            size: 150,
+            size: 105,
             meta: {
                 format: (value, row) => row.shop_est_completion_date
                     ? safeFormatDate(row.shop_est_completion_date, 'MM/dd/yyyy')
@@ -371,7 +371,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 </span>
             ),
             enableSorting: true,
-            size: 110,
+            size: 100,
             meta: {
                 format: (value, row) => row.scheduled_start_date ? safeFormatDate(row.scheduled_start_date, 'MM/dd/yyyy') : '-',
             },
@@ -384,7 +384,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 <span className="text-sm text-text">{row.original.shop_office_date_scheduled || '-'}</span>
             ),
             enableSorting: true,
-            size: 150,
+            size: 100,
             meta: {
                 format: (value, row) => row.shop_office_date_scheduled || '-',
             },
@@ -399,7 +399,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 </button>
             ),
             enableSorting: true,
-            size: 80,
+            size: 72,
             meta: {
                 format: (value, row) => row.fab_id,
             },
@@ -422,7 +422,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 )
             ),
             enableSorting: true,
-            size: 100,
+            size: 90,
             meta: {
                 format: (value, row) => row.job_no,
             },
@@ -468,7 +468,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 );
             },
             enableSorting: false,
-            size: 400,
+            size: 320,
             meta: {
                 format: (value, row) => {
                     const parts = [
@@ -490,7 +490,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
             header: ({ column }) => <DataGridColumnHeader title="TOTAL SQ FT" column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.total_sq_ft.toFixed(2)}</span>,
             enableSorting: true,
-            size: 90,
+            size: 75,
             meta: {
                 format: (value, row) => row.total_sq_ft.toFixed(2),
             },
@@ -510,6 +510,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 />
             ),
             enableSorting: true,
+            size: 80,
             meta: {
                 format: (value, row) => row.wl_ln_ft.toFixed(2),
             },
@@ -520,7 +521,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
             header: ({ column }) => <DataGridColumnHeader title="WJ MITER:LN FT" column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.wj_miter_lnft.toFixed(2)}</span>,
             enableSorting: true,
-            size: 100,
+            size: 80,
             meta: {
                 format: (value, row) => row.wj_miter_lnft.toFixed(2),
             },
@@ -540,6 +541,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 />
             ),
             enableSorting: true,
+            size: 80,
             meta: {
                 format: (value, row) => row.sl_ln_ft.toFixed(2),
             },
@@ -550,7 +552,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
             header: ({ column }) => <DataGridColumnHeader title="SAW MITER:LN FT" column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.saw_miter_lnft.toFixed(2)}</span>,
             enableSorting: true,
-            size: 100,
+            size: 80,
             meta: {
                 format: (value, row) => row.saw_miter_lnft.toFixed(2),
             },
@@ -570,6 +572,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 />
             ),
             enableSorting: true,
+            size: 80,
             meta: {
                 format: (value, row) => row.edging_ln_ft.toFixed(2),
             },
@@ -589,6 +592,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 />
             ),
             enableSorting: true,
+            size: 80,
             meta: {
                 format: (value, row) => row.cnc_ln_ft.toFixed(2),
             },
@@ -608,6 +612,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 />
             ),
             enableSorting: true,
+            size: 80,
             meta: {
                 format: (value, row) => row.milter_ln_ft.toFixed(2),
             },
@@ -618,6 +623,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
             header: ({ column }) => <DataGridColumnHeader title="TOTAL CUT LN FT" column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.total_cut_ln_ft.toFixed(2)}</span>,
             enableSorting: true,
+            size: 85,
             meta: {
                 format: (value, row) => row.total_cut_ln_ft.toFixed(2),
             },
@@ -628,6 +634,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
             header: ({ column }) => <DataGridColumnHeader title="% COMPLETE" column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.percent_complete.toFixed(2)}%</span>,
             enableSorting: true,
+            size: 85,
             meta: {
                 format: (value, row) => row.percent_complete.toFixed(2) + '%',
             },
@@ -638,7 +645,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
             header: ({ column }) => <DataGridColumnHeader title="FAB TYPE" column={column} />,
             cell: ({ row }) => <span className="text-sm text-text uppercase">{row.original.fab_type}</span>,
             enableSorting: true,
-            size: 90,
+            size: 80,
             meta: {
                 format: (value, row) => row.fab_type?.toUpperCase() || '',
             },
@@ -649,7 +656,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
             header: ({ column }) => <DataGridColumnHeader title="NO. OF PIECES" column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.pieces}</span>,
             enableSorting: true,
-            size: 80,
+            size: 65,
             meta: {
                 format: (value, row) => String(row.pieces),
             },
@@ -681,7 +688,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                 );
             },
             enableSorting: false,
-            size: 220,
+            size: 200,
             meta: {
                 format: (value, row) => {
                     const shopNotes = Array.isArray(row.fab_notes)
@@ -799,7 +806,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                                                     {headerGroup.headers.map(header => (
                                                         <th
                                                             key={header.id}
-                                                            className="px-4 py-2 text-left text-xs font-semibold text-secondary-foreground border-b border-border bg-muted break-words whitespace-normal relative"
+                                                            className="px-2 py-2 text-left text-xs font-semibold text-secondary-foreground border-b border-border bg-muted break-words whitespace-normal relative"
                                                             {...getLockedCellProps(header.column, { width: header.getSize(), minWidth: header.getSize(), maxWidth: header.getSize() })}
                                                         >
                                                             {header.isPlaceholder ? null : flexRender(header.column.columnDef.header, header.getContext())}
@@ -845,8 +852,8 @@ const ShopTable: React.FC<ShopTableProps> = ({
                                                             <td
                                                                 key={colId}
                                                                 className={hasTotal
-                                                                    ? "px-3 p-2 text-sm font-semibold border-r border-border"
-                                                                    : "px-4 py-2 text-sm border-r border-border"}
+                                                                    ? "px-2 py-2 text-sm font-semibold border-r border-border"
+                                                                    : "px-2 py-2 text-sm border-r border-border"}
                                                                 {...getLockedCellProps(column)}
                                                             >
                                                                 {totals[colId]}
