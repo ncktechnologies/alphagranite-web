@@ -1266,15 +1266,16 @@ export const JobSalesTable = ({
         {
             id: 'percent_complete',
             accessorKey: 'percent_complete',
-            header: ({ column }) => <DataGridColumnHeader title="% COMPLETE" column={column} />,
+            // The shop's own figure (average of the FAB's shop plan stages), as on the Shop pages.
+            header: ({ column }) => <DataGridColumnHeader title="SHOP % COMPLETE" column={column} />,
             cell: ({ row }) => {
                 const val = (row.original as any).percent_complete;
-                return <span className="text-xs">{val != null ? `${val}%` : '-'}</span>;
+                return <span className="text-xs">{val != null ? `${Number(val).toFixed(2)}%` : '-'}</span>;
             },
-            size: 100,
+            size: 110,
             enableSorting: true,
             meta: {
-                format: (value: number) => value != null ? `${value}%` : '-',
+                format: (value: number) => value != null ? `${Number(value).toFixed(2)}%` : '-',
             },
         },
 
