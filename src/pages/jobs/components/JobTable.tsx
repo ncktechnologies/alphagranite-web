@@ -32,6 +32,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { IJob } from './job';
 import { STAGE_TIMER_STATUS_LABELS, type StageTimerStatus } from './stageTimerStatus';
 import { exportTableToCSV } from '@/lib/exportToCsv';
+import { placeColumnAfter } from '@/lib/column-order';
 import { useToggleFabOnHoldMutation } from '@/store/api/job';
 import { Switch } from '@/components/ui/switch';
 import ActionsCell from '../roles/sales/action';
@@ -1656,6 +1657,10 @@ export const JobTable = ({
             // Otherwise keep the column (e.g., custom columns without accessorKey)
             return true;
         });
+
+        // ON HOLD sits at the far left, right after the 3-dot actions menu and
+        // before FAB Type, on every CAD widget. The CSV export follows this order.
+        result = placeColumnAfter(result, 'on_hold', 'actions');
 
         // 2. Conditionally add the Templating Action column (Reschedule / Assign)
         const shouldShowTemplatingAction = canAssignTemplater || canReschedule;
