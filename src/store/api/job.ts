@@ -366,6 +366,7 @@ export interface JobListParams {
     need_to_invoice?: boolean;
     is_invoiced?: boolean;
     include_notes?: boolean; // Add this parameter to include notes in the response
+    sales_person_id?: number;
 }
 
 export interface ToggleInvoiceRequest {
@@ -958,11 +959,19 @@ export const jobApi = createApi({
                             ...(queryParams.need_to_invoice !== undefined && { need_to_invoice: queryParams.need_to_invoice }),
                             ...(queryParams.is_invoiced !== undefined && { is_invoiced: queryParams.is_invoiced }),
                             ...(queryParams.include_notes !== undefined && { include_notes: queryParams.include_notes }),
+                            ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
                         }
                     };
                 },
                 transformResponse: (response: any) => response.data || response,
                 providesTags: autoRefreshUnlessLookup(["Job"]),
+            }),
+
+            // Sales people who have at least one job (Manage Jobs filter, P2-07)
+            getJobSalesPersons: build.query<{ id: number; name: string }[], void>({
+                query: () => ({ url: "/jobs/sales-persons", method: "get" }),
+                transformResponse: (response: any) => (Array.isArray(response?.data) ? response.data : []),
+                providesTags: ["Job"],
             }),
 
             // Add this new endpoint for getting jobs by account
@@ -2748,6 +2757,7 @@ export const jobApi = createApi({
 
 export const {
     useGetJobsQuery,
+    useGetJobSalesPersonsQuery,
     useGetJobsByAccountQuery, // Export the new hook
     useGetJobByIdQuery,
     useCreateJobMutation,

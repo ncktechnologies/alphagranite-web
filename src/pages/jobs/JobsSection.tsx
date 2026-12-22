@@ -49,7 +49,7 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { useGetJobsQuery, useDeleteJobMutation, Job, useGetAccountsQuery, ToggleInvoiceRequest } from '@/store/api/job';
+import { useGetJobsQuery, useGetJobSalesPersonsQuery, useDeleteJobMutation, Job, useGetAccountsQuery, ToggleInvoiceRequest } from '@/store/api/job';
 import { toast } from 'sonner';
 import { Can } from '@/components/permission';
 import JobFormSheet from './components/JobFormSheet';
@@ -123,6 +123,9 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
   const [searchQuery, setSearchQuery] = useSessionState('manage-jobs:search', '');
   const [searchType, setSearchType] = useSessionState<SearchType>('manage-jobs:search-type', 'job_name');
   const [selectedStatus, setSelectedStatus] = useSessionState<string>('manage-jobs:status', 'all');
+  const [selectedSalesPerson, setSelectedSalesPerson] = useSessionState<string>('manage-jobs:sales-person', 'all');
+  // P2-07: people who are the sales person on at least one job.
+  const { data: salesPersons = [] } = useGetJobSalesPersonsQuery();
 
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [sheetMode, setSheetMode] = useState<'create' | 'edit' | 'view'>('create');
@@ -164,8 +167,12 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
       params.status_id = parseInt(selectedStatus);
     }
 
+    if (selectedSalesPerson !== 'all') {
+      params.sales_person_id = Number(selectedSalesPerson);
+    }
+
     return params;
-  }, [searchQuery, searchType, selectedStatus, pagination.pageIndex, pagination.pageSize]);
+  }, [searchQuery, searchType, selectedStatus, selectedSalesPerson, pagination.pageIndex, pagination.pageSize]);
 
   const { data: jobsData, isLoading, refetch } = useGetJobsQuery(queryParams);
   // P1-09: total Project Value of every job matching the filters, across all pages.
@@ -273,7 +280,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
 
   useEffect(() => {
     setPagination(prev => ({ ...prev, pageIndex: 0 }));
-  }, [searchQuery, searchType, selectedStatus]);
+  }, [searchQuery, searchType, selectedStatus, selectedSalesPerson]);
 
   // ─── Columns with meta.format ──────────────────────────────────────────────
   const columns = useMemo<ColumnDef<ExtendedJob>[]>(
@@ -659,6 +666,18 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
                       <SelectItem value="all">All Status</SelectItem>
                       {JOB_STATUS_OPTIONS.map((option) => (
                         <SelectItem key={option.value} value={String(option.value)}>{option.label}</SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={selectedSalesPerson} onValueChange={setSelectedSalesPerson}>
+                    <SelectTrigger className="w-[170px] h-[34px]" aria-label="Filter by sales person">
+                      <SelectValue placeholder="Sales Person" />
+                    </SelectTrigger>
+                    <SelectContent className="max-h-[300px] overflow-y-auto">
+                      <SelectItem value="all">All Sales People</SelectItem>
+                      {salesPersons.map((sp) => (
+                        <SelectItem key={sp.id} value={String(sp.id)}>{sp.name}</SelectItem>
                       ))}
                     </SelectContent>
                   </Select>
