@@ -633,38 +633,6 @@ const ShopTable: React.FC<ShopTableProps> = ({
             },
         },
         {
-            id: 'workstation',
-            accessorFn: r => r.workstation_name,
-            header: ({ column }) => <DataGridColumnHeader title="WORKSTATION" column={column} />,
-            cell: ({ row }) => <span className="text-sm text-text">{row.original.workstation_name}</span>,
-            enableSorting: true,
-            size: 150,
-            meta: {
-                format: (value, row) => row.workstation_name,
-            },
-        },
-        {
-            id: 'operator',
-            accessorFn: r => r.operator_name,
-            header: ({ column }) => <DataGridColumnHeader title="OPERATOR" column={column} />,
-            cell: ({ row }) => <span className="text-sm text-text">{row.original.operator_name}</span>,
-            enableSorting: true,
-            size: 150,
-            meta: {
-                format: (value, row) => row.operator_name,
-            },
-        },
-        {
-            id: 'hours_scheduled',
-            accessorFn: r => r.estimated_hours,
-            header: ({ column }) => <DataGridColumnHeader title="HOURS SCHEDULED" column={column} />,
-            cell: ({ row }) => <span className="text-sm text-text">{row.original.estimated_hours.toFixed(2)}</span>,
-            enableSorting: true,
-            meta: {
-                format: (value, row) => row.estimated_hours.toFixed(2),
-            },
-        },
-        {
             id: 'fab_type',
             accessorFn: r => r.fab_type,
             header: ({ column }) => <DataGridColumnHeader title="FAB TYPE" column={column} />,
