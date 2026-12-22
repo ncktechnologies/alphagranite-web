@@ -1,6 +1,6 @@
 import { Row } from '@tanstack/react-table';
 import { toast } from 'sonner';
-import { EllipsisVertical, Eye, MessageSquare, Clock, Undo } from 'lucide-react';
+import { EllipsisVertical, Eye, MessageSquare, Clock, Undo, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import {
   DropdownMenu,
@@ -12,7 +12,9 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { useState, useContext, createContext, lazy, Suspense } from 'react';
 import { useIsSuperAdmin } from '@/hooks/use-permission';
-import { useCreateFabNoteMutation, useUnMarkInstallCompletedMutation } from '@/store/api/job';
+import { useCreateFabNoteMutation, useRestoreFabMutation, useUnMarkInstallCompletedMutation } from '@/store/api/job';
+import { apiErrorMessage, FabRemovalAction } from '@/lib/fab-removal';
+import { RemoveFabDialog } from './RemoveFabDialog';
 import { IJob } from '@/pages/jobs/components/job';
 import { useNavigate } from 'react-router-dom';
 
@@ -41,9 +43,13 @@ interface ActionsCellProps {
   onView?: () => void;
   pageRole?: 'templater' | 'installer';
   canAddNote?: boolean; // 👈 new prop
+  /** View All Fabs only: archive / delete the FAB after a scope change */
+  canRemoveFab?: boolean;
+  /** Rows are archived FABs (View All Fabs → Archived): offer Restore instead of Archive */
+  isArchivedView?: boolean;
 }
 
-function ActionsCell({ row, onView, pageRole, canAddNote = false }: ActionsCellProps) {
+function ActionsCell({ row, onView, pageRole, canAddNote = false, canRemoveFab = false, isArchivedView = false }: ActionsCellProps) {
   const bulletin = row.original;
   const isSuperAdmin = useIsSuperAdmin();
   const navigate = useNavigate();
@@ -52,6 +58,17 @@ function ActionsCell({ row, onView, pageRole, canAddNote = false }: ActionsCellP
   const [isMoveStageModalOpen, setIsMoveStageModalOpen] = useState(false);
   const [createFabNote, { isLoading: isSubmittingNote }] = useCreateFabNoteMutation();
   const [unMarkInstallCompleted, { isLoading: isUnmarking }] = useUnMarkInstallCompletedMutation();
+  const [removalAction, setRemovalAction] = useState<FabRemovalAction | null>(null);
+  const [restoreFab, { isLoading: isRestoring }] = useRestoreFabMutation();
+
+  const handleRestore = async () => {
+    try {
+      await restoreFab(bulletin.id).unwrap();
+      toast.success(`FAB ${bulletin.fab_id} restored`);
+    } catch (error) {
+      toast.error(apiErrorMessage(error, 'Could not restore the FAB'));
+    }
+  };
 
 
   const handleViewDetails = () => {
@@ -119,6 +136,44 @@ function ActionsCell({ row, onView, pageRole, canAddNote = false }: ActionsCellP
               </DropdownMenuItem>
             )}
 
+            {canRemoveFab && (
+              <>
+                <DropdownMenuSeparator />
+                {isArchivedView ? (
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleRestore();
+                    }}
+                    disabled={isRestoring}
+                  >
+                    <ArchiveRestore className="mr-2 h-4 w-4" />
+                    Restore FAB
+                  </DropdownMenuItem>
+                ) : (
+                  <DropdownMenuItem
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      setRemovalAction('archive');
+                    }}
+                  >
+                    <Archive className="mr-2 h-4 w-4" />
+                    Archive FAB
+                  </DropdownMenuItem>
+                )}
+                <DropdownMenuItem
+                  variant="destructive"
+                  onClick={(e) => {
+                    e.stopPropagation();
+                    setRemovalAction('delete');
+                  }}
+                >
+                  <Trash2 className="mr-2 h-4 w-4" />
+                  Delete FAB
+                </DropdownMenuItem>
+              </>
+            )}
+
             {/* Super admin items remain unchanged */}
             {isSuperAdmin && (
               <>
@@ -157,6 +212,16 @@ function ActionsCell({ row, onView, pageRole, canAddNote = false }: ActionsCellP
             onSubmit={handleNoteSubmit}
           />
         </Suspense>
+      )}
+
+      {removalAction && (
+        <RemoveFabDialog
+          open={!!removalAction}
+          action={removalAction}
+          fabId={bulletin.id}
+          currentStage={bulletin.current_stage}
+          onClose={() => setRemovalAction(null)}
+        />
       )}
 
       {isMoveStageModalOpen && (

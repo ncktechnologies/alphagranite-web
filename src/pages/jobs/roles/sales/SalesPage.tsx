@@ -17,7 +17,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Can } from '@/components/permission';
 import { useTableState } from '@/hooks';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api';
-import { JobSalesTable } from './components/Table';
+import { FabStatusFilter, JobSalesTable } from './components/Table';
 
 // Format date to "08 Oct, 2025" format
 const formatDate = (dateString?: string): string => {
@@ -72,7 +72,7 @@ const transformFabToJob = (fab: Fab): IJob => {
 export function SalesPage() {
     const location = useLocation();
     const isNewFabForm = location.pathname.includes('/new-fab-id');
-    const [statusFilter, setStatusFilter] = useState<'all' | 'active' | 'on_hold'>('all');
+    const [statusFilter, setStatusFilter] = useState<FabStatusFilter>('all');
     const isSuperAdmin = useIsSuperAdmin();
     const permissions = usePermission('View all FABS');
 
@@ -80,6 +80,8 @@ export function SalesPage() {
     const canAddNote = isSuperAdmin || permissions.can_create;
     const canToggleOnHold = isSuperAdmin || permissions.can_create;
     const canExport = isSuperAdmin || permissions.can_read;
+    // Archive / delete / restore follow the API rule: Write (or Delete) on FAB IDs.
+    const canRemoveFab = usePermission('FAB IDs').canDelete;
 
     // Extract sales persons
     const { data: salesPersonsData } = useGetEmployeeSalesPersonsQuery();
@@ -110,7 +112,8 @@ export function SalesPage() {
             limit: tableState.pagination.pageSize,
             sort_by: 'fab_id_desc', // newest FABs first
         };
-        if (statusFilter !== 'all') params.status_id = statusFilter === 'active' ? 1 : 0;
+        if (statusFilter === 'archived') params.status_slug = 'archived';
+        else if (statusFilter !== 'all') params.status_id = statusFilter === 'active' ? 1 : 0;
         if (tableState.searchQuery) {
             params.search = tableState.searchQuery;
             params.type = (tableState as any).searchType || 'fab_id';
@@ -244,6 +247,7 @@ export function SalesPage() {
                     canAddNote={canAddNote}
                     canToggleOnHold={canToggleOnHold}
                     canExport={canExport}
+                    canRemoveFab={canRemoveFab}
                 />
             </Container>
         </div>

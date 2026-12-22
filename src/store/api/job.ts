@@ -52,8 +52,30 @@ export interface JobDetails {
 }
 
 // Fab Types
+export interface FabRemovalResult {
+    fab_id: number;
+    action: 'delete' | 'archive';
+    stage: string | null;
+    previous_status_id: number;
+    status_id: number;
+    timers_stopped: Record<string, number>;
+    cad_sessions_ended: Record<string, number>;
+    shop_plans_unscheduled: number;
+}
+
+export interface FabRemovalInfo {
+    action: 'delete' | 'archive';
+    reason: string | null;
+    stage: string | null;
+    by_user_id: number;
+    by_name: string | null;
+    at: string | null;
+}
+
 export interface Fab {
     id: number;
+    status_slug?: string | null;
+    removal?: FabRemovalInfo | null;
     job_id: number;
     fab_type: string;
     sales_person_id: number;
@@ -1429,12 +1451,35 @@ export const jobApi = createApi({
                 invalidatesTags: (_result, _error, { id }) => [{ type: "Fab", id }, "Fab"],
             }),
 
-            deleteFab: build.mutation<void, number>({
-                query: (id) => ({
-                    url: `/fabs/${id}`,
-                    method: "delete"
+            // Delete/archive close the FAB's open work (timers, CAD sessions, shop schedules)
+            // and hide it everywhere; archive can be undone with restoreFab.
+            deleteFab: build.mutation<FabRemovalResult, { fab_id: number; reason: string }>({
+                query: ({ fab_id, reason }) => ({
+                    url: `/fabs/${fab_id}`,
+                    method: "delete",
+                    data: { reason },
                 }),
-                invalidatesTags: ["Fab"],
+                transformResponse: (response: any) => response?.data ?? response,
+                invalidatesTags: ["Fab", "Job"],
+            }),
+
+            archiveFab: build.mutation<FabRemovalResult, { fab_id: number; reason: string }>({
+                query: ({ fab_id, reason }) => ({
+                    url: `/fabs/${fab_id}/archive`,
+                    method: "post",
+                    data: { reason },
+                }),
+                transformResponse: (response: any) => response?.data ?? response,
+                invalidatesTags: ["Fab", "Job"],
+            }),
+
+            restoreFab: build.mutation<{ fab_id: number; status_id: number; current_stage: string }, number>({
+                query: (fab_id) => ({
+                    url: `/fabs/${fab_id}/restore`,
+                    method: "post",
+                }),
+                transformResponse: (response: any) => response?.data ?? response,
+                invalidatesTags: ["Fab", "Job"],
             }),
 
             // Fab Types
@@ -2722,6 +2767,8 @@ export const {
     useUpdateFabMutation,
     useUpdateFabCostOfStoneMutation,
     useDeleteFabMutation,
+    useArchiveFabMutation,
+    useRestoreFabMutation,
     useGetFabTypesQuery,
     useGetAccountsQuery,
     useGetAccountsAllQuery,

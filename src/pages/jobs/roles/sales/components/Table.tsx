@@ -100,9 +100,13 @@ interface JobTableProps {
     canAddNote?: boolean;
     canToggleOnHold?: boolean;
     canExport?: boolean;
-    statusFilter?: 'all' | 'active' | 'on_hold';
-    onStatusFilterChange?: (value: 'all' | 'active' | 'on_hold') => void;
+    statusFilter?: FabStatusFilter;
+    onStatusFilterChange?: (value: FabStatusFilter) => void;
+    /** Show Archive / Delete (and Restore in the Archived view) in the row menu */
+    canRemoveFab?: boolean;
 }
+
+export type FabStatusFilter = 'all' | 'active' | 'on_hold' | 'archived';
 
 export const JobSalesTable = ({
     jobs,
@@ -141,6 +145,7 @@ export const JobSalesTable = ({
     statusFilter = 'all',
     onStatusFilterChange,
     scrollRestoreKey,
+    canRemoveFab = false,
 }: JobTableProps) => {
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     useScrollRestoration(scrollRestoreKey ?? '', scrollAreaRef, !!scrollRestoreKey && !isLoading && jobs.length > 0);
@@ -448,6 +453,8 @@ export const JobSalesTable = ({
                     onView={() => handleView(row.original)}
                     pageRole={pageRole}
                     canAddNote={canAddNote}
+                    canRemoveFab={canRemoveFab}
+                    isArchivedView={statusFilter === 'archived'}
                 />
             ),
             enableSorting: false,
@@ -1568,6 +1575,7 @@ export const JobSalesTable = ({
                                     <SelectItem value="all">All FAB Statuses</SelectItem>
                                     <SelectItem value="active">Active</SelectItem>
                                     <SelectItem value="on_hold">On Hold</SelectItem>
+                                    {canRemoveFab && <SelectItem value="archived">Archived</SelectItem>}
                                 </SelectContent>
                             </Select>
 

@@ -3,10 +3,11 @@ import { Container } from '@/components/common/container';
 import { Card, CardHeader, CardTitle, CardContent, CardHeading } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
 import { useParams, Link, useNavigate } from 'react-router-dom';
-import { useGetFabByIdQuery } from '@/store/api/job';
+import { toast } from 'sonner';
+import { useGetFabByIdQuery, useRestoreFabMutation } from '@/store/api/job';
 import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
-import { AlertCircle, Pencil } from 'lucide-react';
+import { AlertCircle, Archive, ArchiveRestore, Pencil, Trash2 } from 'lucide-react';
 import { FileGallery, type FileSource, type UnifiedFile } from '@/pages/jobs/components/FileGallery';
 import { FileViewer } from '../drafters/components';
 import { BackButton } from '@/components/common/BackButton';
@@ -14,6 +15,10 @@ import GraySidebar from '@/pages/jobs/components/job-details.tsx/GraySidebar';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { Can } from '@/components/permission';
 import { stageConfig } from '@/utils/note-utils';
+import { usePermission } from '@/hooks/use-permission';
+import { apiErrorMessage, FabRemovalAction, isRemovedStatus } from '@/lib/fab-removal';
+import { getStageDisplayName } from '@/hooks/use-job-stage';
+import { RemoveFabDialog } from './components/RemoveFabDialog';
 
 // ─── NEW IMPORTS ──────────────────────────────────────────────────────────
 import { useGetWorkstationsQuery } from '@/store/api/workstation';
@@ -21,7 +26,9 @@ import { useGetEmployeesQuery } from '@/store/api/employee';
 import { PlanStageCard } from '@/pages/shop/components/statusDetails';
 
 // Helper function to get FAB status display
-const getFabStatusInfo = (statusId: number | undefined) => {
+const getFabStatusInfo = (statusId: number | undefined, statusSlug?: string | null) => {
+  if (statusSlug === 'archived') return { className: 'bg-muted text-muted-foreground', text: 'ARCHIVED' };
+  if (statusSlug === 'deleted') return { className: 'bg-destructive/10 text-destructive', text: 'DELETED' };
   if (statusId === 0) return { className: 'bg-red-100 text-red-800', text: 'ON HOLD' };
   if (statusId === 1) return { className: 'bg-green-100 text-green-800', text: 'ACTIVE' };
   return { className: 'bg-accent text-foreground', text: 'LOADING' };
@@ -31,6 +38,10 @@ export function SalesDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [activeFile, setActiveFile] = useState<UnifiedFile | null>(null);
+  const [removalAction, setRemovalAction] = useState<FabRemovalAction | null>(null);
+  // Same rule as the API: Write (or Delete) on FAB IDs; super admins always.
+  const canRemoveFab = usePermission('FAB IDs').canDelete;
+  const [restoreFab, { isLoading: isRestoring }] = useRestoreFabMutation();
 
   // ─── Existing query ─────────────────────────────────────────────────────
   const { data: response, isLoading, isError, error } = useGetFabByIdQuery(Number(id));
@@ -205,7 +216,18 @@ export function SalesDetailsPage() {
     );
   }
 
-  const statusInfo = getFabStatusInfo(fab.status_id);
+  const statusInfo = getFabStatusInfo(fab.status_id, fab.status_slug);
+  const isRemoved = isRemovedStatus(fab.status_slug);
+  const removal = fab.removal;
+
+  const handleRestore = async () => {
+    try {
+      const result = await restoreFab(fab.id).unwrap();
+      toast.success(`FAB ${fab.id} restored to ${getStageDisplayName(result.current_stage)}`);
+    } catch (err) {
+      toast.error(apiErrorMessage(err, 'Could not restore the FAB.'));
+    }
+  };
 
   return (
     <div className="flex flex-col min-h-screen bg-muted">
@@ -244,6 +266,31 @@ export function SalesDetailsPage() {
         </div>
       </div>
 
+      {isRemoved && (
+        <div className="px-3 sm:px-4 lg:px-6 pt-3">
+          <Alert variant={fab.status_slug === 'deleted' ? 'destructive' : 'info'}>
+            <AlertCircle className="h-4 w-4" />
+            <AlertTitle>
+              {fab.status_slug === 'deleted' ? 'This FAB was deleted' : 'This FAB is archived'}
+              {removal?.by_name ? ` by ${removal.by_name}` : ''}
+              {removal?.at ? ` on ${new Date(removal.at).toLocaleDateString()}` : ''}
+              {removal?.stage ? ` (was in ${getStageDisplayName(removal.stage)})` : ''}
+            </AlertTitle>
+            <AlertDescription>
+              <div className="flex flex-wrap items-center justify-between gap-2 w-full">
+                <span>Reason: {removal?.reason || '—'}. It is hidden from every widget, list and report.</span>
+                {fab.status_slug === 'archived' && canRemoveFab && (
+                  <Button size="sm" variant="outline" onClick={handleRestore} disabled={isRestoring}>
+                    <ArchiveRestore className="h-4 w-4" />
+                    {isRestoring ? 'Restoring…' : 'Restore FAB'}
+                  </Button>
+                )}
+              </div>
+            </AlertDescription>
+          </Alert>
+        </div>
+      )}
+
       {/* Main two‑column layout */}
       <div className="flex flex-col lg:flex-row flex-1 min-h-0">
         {/* Sticky sidebar */}
@@ -279,17 +326,31 @@ export function SalesDetailsPage() {
                   Drafting, SlabSmith, Sales CT, CNC, Operator, and Shop Revision files
                 </p>
               </CardHeading>
-              <Can on='View all FABS' action='create'>
-                <div className="space-y-4">
-                  <Button
-                    onClick={() => navigate(`/sales/edit/${id}`)}
-                    className="w-full flex items-center gap-2"
-                  >
-                    <Pencil className="h-4 w-4" />
-                    Edit FAB Details
-                  </Button>
+              {!isRemoved && (
+                <div className="flex flex-wrap items-center gap-2">
+                  <Can on='View all FABS' action='create'>
+                    <Button
+                      onClick={() => navigate(`/sales/edit/${id}`)}
+                      className="flex items-center gap-2"
+                    >
+                      <Pencil className="h-4 w-4" />
+                      Edit FAB Details
+                    </Button>
+                  </Can>
+                  {canRemoveFab && (
+                    <>
+                      <Button variant="outline" onClick={() => setRemovalAction('archive')} className="flex items-center gap-2">
+                        <Archive className="h-4 w-4" />
+                        Archive
+                      </Button>
+                      <Button variant="destructive" onClick={() => setRemovalAction('delete')} className="flex items-center gap-2">
+                        <Trash2 className="h-4 w-4" />
+                        Delete
+                      </Button>
+                    </>
+                  )}
                 </div>
-              </Can>
+              )}
             </CardHeader>
             <CardContent>
               <FileGallery
@@ -375,6 +436,16 @@ export function SalesDetailsPage() {
           )}
         </main>
       </div>
+
+      {removalAction && (
+        <RemoveFabDialog
+          open={!!removalAction}
+          action={removalAction}
+          fabId={fab.id}
+          currentStage={fab.current_stage}
+          onClose={() => setRemovalAction(null)}
+        />
+      )}
     </div>
   );
 }
