@@ -168,6 +168,9 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
   }, [searchQuery, searchType, selectedStatus, pagination.pageIndex, pagination.pageSize]);
 
   const { data: jobsData, isLoading, refetch } = useGetJobsQuery(queryParams);
+  // P1-09: total Project Value of every job matching the filters, across all pages.
+  const projectValueTotal = (jobsData as unknown as { totals?: { project_value?: number } } | undefined)
+    ?.totals?.project_value;
   const scrollAreaRef = useRef<HTMLDivElement>(null);
   useScrollRestoration('manage-jobs', scrollAreaRef, !isLoading && !!jobsData);
   const { data: accountsData } = useGetAccountsQuery();
@@ -662,6 +665,15 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
                 </div>
               </CardHeading>
               <CardToolbar>
+                {projectValueTotal !== undefined && (
+                  <div
+                    className="flex items-baseline gap-2 me-2 text-sm"
+                    title="Total Project Value of every job matching the current search and filters (all pages)"
+                  >
+                    <span className="text-muted-foreground">Total Project Value</span>
+                    <span className="font-semibold text-foreground tabular-nums">{formatCurrency(projectValueTotal)}</span>
+                  </div>
+                )}
                 <Can action="create" on="Manage Jobs">
                   <Button onClick={handleCreateNew}>
                     <Plus className="mr-2 h-4 w-4" />
