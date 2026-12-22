@@ -10,6 +10,8 @@ import { Input } from '@/components/ui/input';
 import { Label } from '@/components/ui/label';
 import { Card, CardContent, CardDescription, CardFooter, CardHeader, CardTitle } from '@/components/ui/card';
 import { Checkbox } from '@/components/ui/checkbox';
+import { getCheckboxRuleError } from '@/lib/fab-checkbox-rules';
+import { JOB_STATUS } from '@/pages/jobs/components/jobStatus';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Textarea } from '@/components/ui/textarea';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -87,88 +89,6 @@ const fabIdFormSchema = z.object({
 
 type FabIdFormData = z.infer<typeof fabIdFormSchema>;
 
-// Checkbox validation logic
-export const CHECKBOX_FIELD_MAP: Record<string, keyof FabIdFormData> = {
-  'Draft not needed': 'draftNotNeeded',
-  'SS Cust not needed': 'slabSmithCustNotNeeded',
-  'SS AG not needed': 'slabSmithAGNotNeeded',
-  'SCT not needed': 'sctNotNeeded',
-  'Final Prog not needed': 'finalProgrammingNotNeeded',
-  'Template not needed': 'templateNotNeeded',
-};
-
-export const IMPOSSIBLE_SCENARIOS: string[][] = [
-  ["Draft not needed"],
-  ["Draft not needed", "SS Cust not needed"],
-  ["Draft not needed", "SS Cust not needed", "SS AG not needed"],
-  ["Draft not needed", "SS Cust not needed", "SS AG not needed", "SCT not needed"],
-  ["Draft not needed", "SS Cust not needed", "SS AG not needed", "SCT not needed", "Final Prog not needed"],
-  ["Template not needed", "SCT not needed"],
-  ["Template not needed", "SCT not needed", "Final Prog not needed"],
-  ["Template not needed", "SS Cust not needed", "SCT not needed", "Final Prog not needed"],
-  ["Template not needed", "SS AG not needed", "SCT not needed", "Final Prog not needed"],
-  ["Template not needed", "SS Cust not needed", "SS AG not needed", "SCT not needed", "Final Prog not needed"],
-  ["SCT not needed"],
-  ["SCT not needed", "Final Prog not needed"],
-  ["SS Cust not needed", "SCT not needed", "Final Prog not needed"],
-  ["SS AG not needed", "SCT not needed", "Final Prog not needed"],
-  ["SS Cust not needed", "SS AG not needed", "SCT not needed", "Final Prog not needed"],
-  ["SS Cust not needed", "SCT not needed"],
-  ["SS AG not needed", "SCT not needed"],
-  ["SS Cust not needed", "SS AG not needed", "SCT not needed"],
-  ["SS Cust not needed", "SS AG not needed", "SCT not needed", "Final Prog not needed"],
-  ["SS Cust not needed", "Final Prog not needed"],
-  ["SS AG not needed", "Final Prog not needed"],
-  ["Template not needed", "Draft not needed", "SS Cust not needed", "SS AG not needed", "Final Prog not needed"],
-  ["Template not needed", "Draft not needed", "SS Cust not needed", "SCT not needed", "Final Prog not needed"],
-  ["Template not needed", "Draft not needed"],
-  ["Template not needed", "Draft not needed", "SS Cust not needed"],
-  ["Template not needed", "Draft not needed", "SS Cust not needed", "SS AG not needed"],
-  ["Template not needed", "Draft not needed", "SS AG not needed"],
-  ["Template not needed", "Draft not needed", "SS AG not needed", "Final Prog not needed"],
-  ["Template not needed", "Draft not needed", "SS Cust not needed", "Final Prog not needed"],
-  ["Template not needed", "Draft not needed", "Final Prog not needed"]
-];
-
-export const getSelectedCheckboxLabels = (formData: Partial<FabIdFormData>): string[] => {
-  const selected: string[] = [];
-  const labels = Object.entries(CHECKBOX_FIELD_MAP);
-
-  for (const [label, field] of labels) {
-    if (formData[field]) {
-      selected.push(label);
-    }
-  }
-
-  return selected;
-};
-
-export const isScenarioImpossible = (scenario: string[]): boolean => {
-  return IMPOSSIBLE_SCENARIOS.some(impossible =>
-    impossible.length === scenario.length &&
-    impossible.every(item => scenario.includes(item))
-  );
-};
-
-export const isCurrentStateImpossible = (formData: Partial<FabIdFormData>): boolean => {
-  const currentSelected = getSelectedCheckboxLabels(formData);
-  return currentSelected.length > 0 && isScenarioImpossible(currentSelected);
-};
-
-// Checked when the form is submitted, not as boxes are ticked. All six may be
-// ticked together; the FAB then starts at Cut List.
-export const getCheckboxRuleError = (formData: Partial<FabIdFormData>): string | null => {
-  if (!formData.slabSmithCustNotNeeded && !formData.slabSmithAGNotNeeded) {
-    return 'At least one SlabSmith checkbox must be selected.';
-  }
-
-  if (isCurrentStateImpossible(formData)) {
-    return 'This checkbox combination is not allowed.';
-  }
-
-  return null;
-};
-
 const NewFabIdForm = () => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -237,7 +157,7 @@ const NewFabIdForm = () => {
     isLoading: isLoadingJobs,
     isError: isJobsError,
     error: jobsError
-  } = useGetJobsQuery({ limit: 1000 });
+  } = useGetJobsQuery({ limit: 1000, status_id: JOB_STATUS.ACTIVE }); // FAB IDs only go on Active jobs
 
   // Mutations
   const [createFab] = useCreateFabMutation();
@@ -387,7 +307,7 @@ const NewFabIdForm = () => {
     isError: isAccountJobsError,
     error: accountJobsError
   } = useGetJobsByAccountQuery(
-    { account_id: selectedAccountId!, params: { limit: 1000 } },
+    { account_id: selectedAccountId!, params: { limit: 1000, status_id: JOB_STATUS.ACTIVE } },
     { skip: !selectedAccountId }
   );
 
@@ -395,6 +315,7 @@ const NewFabIdForm = () => {
   const effectiveJobsData = selectedAccountId ? accountJobsData : jobsData;
   const isEffectiveJobsLoading = selectedAccountId ? isAccountJobsLoading : isLoadingJobs;
   const isEffectiveJobsError = selectedAccountId ? isAccountJobsError : isJobsError;
+
 
   // Get sales persons
   const {
@@ -667,6 +588,11 @@ const NewFabIdForm = () => {
     onChange(nextChecked);
   };
 
+  // Field errors and the checkbox combination error show together on one Save.
+  const onInvalid = () => {
+    setCheckboxLogicError(getCheckboxRuleError(form.getValues()));
+  };
+
   const onSubmit = async (values: FabIdFormData) => {
     try {
       setIsSubmitting(true);
@@ -767,7 +693,7 @@ const NewFabIdForm = () => {
           <div className="max-w-4xl mx-auto">
             <div>
               <Form {...form}>
-                <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6">
                   <Card>
                     <CardHeader>
                       <CardTitle className='text-foreground flex items-center gap-2 font-semibold'>
@@ -1711,7 +1637,7 @@ const NewFabIdForm = () => {
                                     }
                                   />
                                 </FormControl>
-                                <FormLabel className="font-normal">Final programing not needed</FormLabel>
+                                <FormLabel className="font-normal" title="Skips Final Programming: after the cut list the FAB goes straight to the Shop">No FP needed</FormLabel>
                               </FormItem>
                             )}
                           />

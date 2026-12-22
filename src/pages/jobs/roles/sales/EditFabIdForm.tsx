@@ -46,7 +46,7 @@ import {
 import { useGetEmployeesQuery } from '@/store/api/employee';
 import { useGetDepartmentsQuery } from '@/store/api/department';
 import { useGetEmployeeSalesPersonsQuery } from '@/store/api/employee';
-import { getCheckboxRuleError } from './NewFabIdForm';
+import { getCheckboxRuleError } from '@/lib/fab-checkbox-rules';
 import DialogContent, { Dialog, DialogFooter, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { useIsSuperAdmin } from '@/hooks/use-permission';
 import { inputToNumber, numberToInput } from '@/lib/form-number';
@@ -679,13 +679,22 @@ const EditFabIdForm = () => {
         'finalProgrammingNotNeeded',
     ] as const;
 
-    const onSubmit = async (values: FabIdFormData) => {
-        // Only check the combination when a box was changed, so a FAB saved
-        // under older rules can still be edited by people who can't change
-        // the boxes.
+    // Only check the combination when a box was changed, so a FAB saved
+    // under older rules can still be edited by people who can't change
+    // the boxes.
+    const checkboxErrorFor = (values: Partial<FabIdFormData>) => {
         const loaded = form.formState.defaultValues ?? {};
         const checkboxesChanged = CHECKBOX_FIELDS.some((field) => !!loaded[field] !== !!values[field]);
-        const checkboxRuleError = checkboxesChanged ? getCheckboxRuleError(values) : null;
+        return checkboxesChanged ? getCheckboxRuleError(values) : null;
+    };
+
+    // Field errors and the checkbox combination error show together on one Save.
+    const onInvalid = () => {
+        setCheckboxLogicError(checkboxErrorFor(form.getValues()));
+    };
+
+    const onSubmit = async (values: FabIdFormData) => {
+        const checkboxRuleError = checkboxErrorFor(values);
         if (checkboxRuleError) {
             setCheckboxLogicError(checkboxRuleError);
             return;
@@ -838,7 +847,7 @@ const EditFabIdForm = () => {
                     </Card>
                     <div className="max-w-4xl mx-auto">
                         <Form {...form}>
-                            <form onSubmit={form.handleSubmit(onSubmit)} className="space-y-6">
+                            <form onSubmit={form.handleSubmit(onSubmit, onInvalid)} className="space-y-6">
                                 <Card>
                                     <CardHeader>
                                         <CardTitle className='text-foreground flex items-center gap-2 font-semibold'>
@@ -1267,7 +1276,7 @@ const EditFabIdForm = () => {
                                                                     disabled={!isSuperAdmin}
                                                                 />
                                                             </FormControl>
-                                                            <FormLabel className="font-normal">Final programing not needed</FormLabel>
+                                                            <FormLabel className="font-normal" title="Skips Final Programming: after the cut list the FAB goes straight to the Shop">No FP needed</FormLabel>
                                                         </FormItem>
                                                     )}
                                                 />
