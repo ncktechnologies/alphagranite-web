@@ -2,24 +2,7 @@ import { useCallback, useMemo } from 'react';
 import { MENU_SIDEBAR } from '@/config/menu.config';
 import { MenuConfig, MenuItem } from '@/config/types';
 import { useAllPermissions, useIsSuperAdmin } from '@/hooks/use-permission';
-
-const normalizePermissionKey = (key: string) =>
-  key
-    .toString()
-    .trim()
-    .replace(/[^a-zA-Z0-9]+/g, '_')
-    .replace(/^_+|_+$/g, '')
-    .toLowerCase();
-
-const getPermissionKey = (item: MenuItem): string | null => {
-  if (item.permissionKey) return item.permissionKey;
-  if (item.title) return item.title;
-  if (item.path) {
-    const pathSegments = item.path.split('/').filter(Boolean);
-    if (pathSegments.length) return pathSegments.join('_');
-  }
-  return null;
-};
+import { getPermissionKey, normalizePermissionKey, permissionKeysToTry } from '@/lib/menu-permissions';
 
 /**
  * Returns the sidebar menu filtered by the current user's read permissions.
@@ -53,13 +36,7 @@ export function useFilteredMenu(menu: MenuConfig = MENU_SIDEBAR): MenuConfig {
         return hasStoneTypeOrColorRead();
       }
 
-      const keysToTry = [
-        permissionKey,
-        normalizePermissionKey(permissionKey),
-        permissionKey.toLowerCase(),
-        permissionKey.replace(/_/g, ' '),
-        normalizePermissionKey(permissionKey.replace(/_/g, ' ')),
-      ];
+      const keysToTry = permissionKeysToTry(permissionKey);
 
       return keysToTry.some(
         (key) =>

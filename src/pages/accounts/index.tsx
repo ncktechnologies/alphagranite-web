@@ -15,7 +15,7 @@ export function AccountsPage() {
         <Toolbar>
           <ToolbarHeading title="Accounts" description="Manage all Alpha Granite customer accounts" />
           <ToolbarActions>
-            <Can action="create" on="account">
+            <Can action="create" on="accounts">
               <Button onClick={() => setIsCreateOpen(true)}>
                 <Plus />
                 New Account

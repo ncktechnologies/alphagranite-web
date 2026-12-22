@@ -90,7 +90,7 @@ export const MENU_SIDEBAR: MenuConfig = [
     title: 'Accounts',
     icon: Building2,
     path: '/accounts',
-    permissionKey: 'account',
+    permissionKey: 'accounts',
   },
   {
     title: 'Departments',

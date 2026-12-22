@@ -49,7 +49,7 @@ const SEARCHABLE_FIELDS: (keyof Account)[] = [
 export const AccountTable = () => {
   const { data: accounts = [], isLoading } = useGetAccountsAllQuery();
   const [updateStatus] = useUpdateAccountStatusMutation();
-  const permissions = usePermission('account');
+  const permissions = usePermission('accounts');
   const isSuperAdmin = useIsSuperAdmin();
   const canUpdate = isSuperAdmin || Boolean(permissions.can_update);
 
@@ -170,7 +170,7 @@ export const AccountTable = () => {
         id: 'actions',
         header: '',
         cell: ({ row }) => (
-          <Can action="update" on="account">
+          <Can action="update" on="accounts">
             <DropdownMenu>
               <DropdownMenuTrigger asChild>
                 <Button variant="ghost" className="h-8 w-8 p-0" aria-label="Account actions">
