@@ -1,5 +1,6 @@
 'use client'
 import { useSessionState } from '@/hooks/use-session-state';
+import { useColumnPinning } from '@/hooks/use-column-pinning';
 import { useMemo, useState } from 'react';
 import {
     ColumnDef,
@@ -637,11 +638,15 @@ export const CutListTableWithCalculations = ({
     }, [path, optimisticUpdates, loadingStates, canAddNote, canToggleOnHold, handleView, handleAddNote, toggleFabOnHold, onToggleSuccess]);
 
     // ── Table instance ────────────────────────────────────────────────────────
+    // FAB columns start locked on the left so they stay in view when scrolling right;
+    // the column menu locks/unlocks any column.
+    const pinning = useColumnPinning('cut-list', ['actions', 'fab_type', 'fab_id', 'job_no']);
     const table = useReactTable({
         columns: baseColumns,
         data: filteredData,
         pageCount: Math.ceil(totalCount / effectivePagination.pageSize),
-        state: { pagination: effectivePagination, sorting },
+        state: { pagination: effectivePagination, sorting, columnPinning: pinning.columnPinning },
+        onColumnPinningChange: pinning.onColumnPinningChange,
         onPaginationChange: (updater) => {
             const next = typeof updater === 'function' ? updater(effectivePagination) : updater;
             setEffectivePagination(next);

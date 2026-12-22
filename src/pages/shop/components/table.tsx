@@ -13,6 +13,7 @@ import {
     useReactTable,
 } from '@tanstack/react-table';
 import { Button } from '@/components/ui/button';
+import { useColumnPinning } from '@/hooks/use-column-pinning';
 import {
     Card,
     CardFooter,
@@ -702,12 +703,16 @@ const ShopTable: React.FC<ShopTableProps> = ({
         },
     ], [canManageShopPlans, canAddNote, handleViewCalendar, handleCreatePlan, handleAutoSchedule, handleAddNote, refetch]);
 
+    // FAB columns start locked on the left so they stay in view when scrolling right;
+    // the column menu locks/unlocks any column.
+    const pinning = useColumnPinning('shop-planning', ['actions', 'fab_id', 'job_no']);
     const table = useReactTable({
         columns,
         data: filteredRows,
         pageCount: Math.ceil(totalRecords / pagination.pageSize),
         getRowId: row => `${row.fab_id}_${row.plan_id}`,
-        state: { pagination, sorting, rowSelection },
+        state: { pagination, sorting, rowSelection, columnPinning: pinning.columnPinning },
+        onColumnPinningChange: pinning.onColumnPinningChange,
         columnResizeMode: 'onEnd',
         enableColumnResizing: true,
         onPaginationChange: setPagination,

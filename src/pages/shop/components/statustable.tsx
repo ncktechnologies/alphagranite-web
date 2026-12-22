@@ -1,4 +1,5 @@
 import { useSessionState } from '@/hooks/use-session-state';
+import { useColumnPinning } from '@/hooks/use-column-pinning';
 import React, { useMemo, useState, useEffect, useCallback } from 'react';
 import { flexRender } from '@tanstack/react-table';
 import {
@@ -1139,6 +1140,9 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
     ], [canAddNote, canControlTimers, busyPlanId, handleTimerAction]);
 
     // ------------------ Table Instance ------------------
+    // FAB columns start locked on the left so they stay in view when scrolling right;
+    // the column menu locks/unlocks any column.
+    const pinning = useColumnPinning('shop-status', ['expander', 'actions', 'fab_id', 'job_no']);
     const table = useReactTable({
         columns,
         data: filteredData,
@@ -1149,7 +1153,9 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
             pagination: { pageIndex: currentPage - 1, pageSize: itemsPerPage },
             sorting,
             expanded,
+            columnPinning: pinning.columnPinning,
         },
+        onColumnPinningChange: pinning.onColumnPinningChange,
         columnResizeMode: 'onEnd',
         enableColumnResizing: true,
         onPaginationChange: (updater) => {

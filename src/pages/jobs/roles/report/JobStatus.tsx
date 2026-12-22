@@ -1,4 +1,5 @@
 import { useSessionState } from '@/hooks/use-session-state';
+import { useColumnPinning } from '@/hooks/use-column-pinning';
 import { Link } from 'react-router-dom';
 import React, { useMemo, useState } from 'react';
 import {
@@ -473,11 +474,15 @@ const JobStatusTable: React.FC<JobStatusTableProps> = ({ isLoading: externalLoad
     ], []);
 
     // ── Table instance ────────────────────────────────────
+    // FAB columns start locked on the left so they stay in view when scrolling right;
+    // the column menu locks/unlocks any column.
+    const pinning = useColumnPinning('job-status', ['fab_type', 'fab_id', 'job_no']);
     const table = useReactTable({
         data: filteredData,
         columns,
         pageCount: Math.ceil(totalRecords / pagination.pageSize) || 1,
-        state: { sorting, pagination },
+        state: { sorting, pagination, columnPinning: pinning.columnPinning },
+        onColumnPinningChange: pinning.onColumnPinningChange,
         onSortingChange: setSorting,
         onPaginationChange: setPagination,
         getCoreRowModel: getCoreRowModel(),
