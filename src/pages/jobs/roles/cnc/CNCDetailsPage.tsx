@@ -342,10 +342,10 @@ export function CNCDetailsPage() {
         } catch (error) { }
     };
 
-    const handleOnHold = async (data?: { note?: string }) => {
+    const handleOnHold = async (data?: { note?: string; sqft_drafted?: string; work_percentage_done?: string }) => {
         try {
             if (isDrafting) {
-                await updateSession('pause', new Date(), 'Pausing session before placing on hold');
+                await updateSession('pause', new Date(), 'Pausing session before placing on hold', data?.sqft_drafted, data?.work_percentage_done);
             }
             const currentHoldStatus = fabData?.status_id === 0;
             await toggleFabOnHold({ fab_id: fabId, on_hold: !currentHoldStatus }).unwrap();

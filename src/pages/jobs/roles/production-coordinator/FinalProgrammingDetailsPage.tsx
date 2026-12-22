@@ -261,7 +261,7 @@ export function FinalProgrammingDetailsPage() {
     }
   }, [fabData, fabId, currentEmployeeId, isSuperAdmin, manageFinalProgrammingSession, refetchFPSession]);
 
-  const handleOnHold = useCallback(async (data?: { note?: string; sqft_drafted?: string }) => {
+  const handleOnHold = useCallback(async (data?: { note?: string; sqft_drafted?: string; work_percentage_done?: string }) => {
     const noteText = data?.note?.trim();
 
     try {
@@ -275,6 +275,7 @@ export function FinalProgrammingDetailsPage() {
           action: 'pause',
           note: data?.note ? `[On Hold] ${data.note}` : '[On Hold]',
           sqft_completed: data?.sqft_drafted,
+          work_percentage_done: data?.work_percentage_done,
           timestamp: new Date().toISOString()
         }
       }).unwrap();

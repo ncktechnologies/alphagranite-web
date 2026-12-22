@@ -34,7 +34,7 @@ interface TimeTrackingComponentProps {
   onPause: (data?: { note?: string; sqft_drafted?: number | null; work_percentage_done?: string }) => void | Promise<void>;
   onResume: (data?: { note?: string; sqft_drafted?: number | null }) => void | Promise<void>;
   onEnd: (endDate: Date) => void;
-  onOnHold?: (data?: { note?: string; sqft_drafted?: number | null }) => void | Promise<void>;
+  onOnHold?: (data?: { note?: string; sqft_drafted?: number | null; work_percentage_done?: string }) => void | Promise<void>;
 
   onTimeUpdate: (time: number) => void;
   hasEnded: boolean;
@@ -82,6 +82,7 @@ export const TimeTrackingComponent = ({
   const [resumeNote, setResumeNote] = useState<string>('');
   const [onHoldNote, setOnHoldNote] = useState<string>('');
   const [onHoldSqFt, setOnHoldSqFt] = useState<string>('');
+  const [onHoldWorkPercentage, setOnHoldWorkPercentage] = useState<string>('');
   const [showPauseModal, setShowPauseModal] = useState(false);
   const [showResumeModal, setShowResumeModal] = useState(false);
   const [showOnHoldModal, setShowOnHoldModal] = useState(false);
@@ -237,12 +238,17 @@ export const TimeTrackingComponent = ({
   };
 
   const handleOnHold = () => {
+    setOnHoldWorkPercentage(defaultWorkPercentage);
     setOnHoldSqFt(String(defaultSqftDrafted || ''));
     setOnHoldNote('');
     setShowOnHoldModal(true);
   };
 
   const confirmOnHold = async () => {
+    if (!isFabOnHold && !onHoldWorkPercentage) {
+      toast.error('Please select a work percentage before putting this on hold');
+      return;
+    }
     const now = new Date();
     setEndTime(now);
 
@@ -260,10 +266,12 @@ export const TimeTrackingComponent = ({
         await onOnHold({
           note: onHoldNote,
           sqft_drafted: parseSqft(onHoldSqFt),
+          work_percentage_done: onHoldWorkPercentage,
         });
       }
       setOnHoldNote('');
       setOnHoldSqFt('');
+      setOnHoldWorkPercentage('');
       setShowOnHoldModal(false);
       toast.success('Session placed on hold');
     } catch (error) {
@@ -275,6 +283,7 @@ export const TimeTrackingComponent = ({
   const cancelOnHold = () => {
     setOnHoldNote('');
     setOnHoldSqFt('');
+    setOnHoldWorkPercentage('');
     setShowOnHoldModal(false);
   };
 
@@ -411,6 +420,21 @@ export const TimeTrackingComponent = ({
                 onChange={(e) => setOnHoldSqFt(e.target.value)}
                 placeholder="Enter total square feet completed"
               />
+            </div>
+            <div>
+              <label htmlFor="onhold-work-percentage" className="block text-sm font-medium mb-2">
+                Work Percentage {!isFabOnHold && '*'}
+              </label>
+              <Select value={onHoldWorkPercentage} onValueChange={setOnHoldWorkPercentage}>
+                <SelectTrigger id="onhold-work-percentage">
+                  <SelectValue placeholder="Select work percentage" />
+                </SelectTrigger>
+                <SelectContent className="max-h-[200px] overflow-y-auto">
+                  {[0, 10, 20, 30, 40, 50, 60, 70, 80, 90, 100].map((v) => (
+                    <SelectItem key={v} value={String(v)}>{v}%</SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </div>
             <div>
               <label htmlFor="onhold-note" className="block text-sm font-medium mb-2">

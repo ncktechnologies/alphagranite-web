@@ -254,7 +254,7 @@ export function SlabSmithDetailsPage() {
     }
   }, [fabId, currentEmployeeId, isSuperAdmin, manageSlabSmithSession, refetchSSSession, slabSmithData?.drafter_id, (fabData as any)?.slabsmith_data?.drafter_id]);
 
-  const handleOnHold = useCallback(async (data?: { note?: string; sqft_drafted?: string }) => {
+  const handleOnHold = useCallback(async (data?: { note?: string; sqft_drafted?: string; work_percentage_done?: string }) => {
     const assignedSlabSmithId = slabSmithData?.drafter_id || (fabData as any)?.slabsmith_data?.drafter_id;
     if (!isSuperAdmin && currentEmployeeId !== assignedSlabSmithId) {
       toast.error('You are not authorized to place this SlabSmith job on hold. Only the assigned SlabSmith or super admin can perform this action.');
@@ -278,6 +278,7 @@ export function SlabSmithDetailsPage() {
           action: 'pause',
           note: noteText,
           sqft_completed: Number(data?.sqft_drafted),
+          work_percentage_done: data?.work_percentage_done,
           timestamp: new Date().toISOString(),
         },
       }).unwrap();
