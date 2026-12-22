@@ -1,4 +1,5 @@
-import { useEffect, useMemo, useState } from 'react';
+import { useEffect, useMemo } from 'react';
+import { useSessionState } from '@/hooks/use-session-state';
 import { format } from 'date-fns';
 import { Link, useLocation } from 'react-router';
 import { Container } from '@/components/common/container';
@@ -72,7 +73,7 @@ const transformFabToJob = (fab: Fab): IJob => {
 export function SalesPage() {
     const location = useLocation();
     const isNewFabForm = location.pathname.includes('/new-fab-id');
-    const [statusFilter, setStatusFilter] = useState<FabStatusFilter>('all');
+    const [statusFilter, setStatusFilter] = useSessionState<FabStatusFilter>('view-all-fabs:status', 'all');
     const isSuperAdmin = useIsSuperAdmin();
     const permissions = usePermission('View all FABS');
 
@@ -99,7 +100,9 @@ export function SalesPage() {
         tableId: 'view-all-fabs-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        // Back from a FAB returns to the same filters/page (this tab only).
+        // AG's default view: FABs whose install isn't complete yet.
+        defaultInstallStatusFilter: 'incomplete',
+        // Back and a refresh return to the same filters/page (this tab only).
         persistState: true,
         persistIn: 'session',
     });

@@ -6,7 +6,8 @@ import { useGetFabsCompletionQuery, Fab, useGetFabsQuery } from '@/store/api/job
 import { useGetEmployeesQuery, useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useGetRolesQuery } from '@/store/api/role';
 import { useTableState } from '@/hooks/use-table-state';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useSessionState } from '@/hooks/use-session-state';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -106,7 +107,7 @@ export function InstallCompletionPage() {
     const canAddNote = isSuperAdmin || permissions.can_create;      // Add Note menu item
     const canToggleOnHold = isSuperAdmin || permissions.can_create; // On Hold toggle column
 
-    const [dateGrouping, setDateGrouping] = useState<'date' | 'month' | 'none'>('month');
+    const [dateGrouping, setDateGrouping] = useSessionState<'date' | 'month' | 'none'>('install-completion:date-grouping', 'month');
 
     // Fetch sales persons data for filter dropdown
     const { data: salesPersonsData } = useGetEmployeeSalesPersonsQuery();
@@ -151,14 +152,16 @@ export function InstallCompletionPage() {
         }));
     }, [installersData]);
 
-    const [installerFilter, setInstallerFilter] = useState('all');
+    const [installerFilter, setInstallerFilter] = useSessionState('install-completion:installer-filter', 'all');
 
     // Use independent table state
     const tableState = useTableState({
         tableId: 'install-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        persistState: false,
+        // Back and a refresh return to the same filters and page (this tab only).
+        persistState: true,
+        persistIn: 'session',
     });
 
     const skip = tableState.pagination.pageIndex * tableState.pagination.pageSize;

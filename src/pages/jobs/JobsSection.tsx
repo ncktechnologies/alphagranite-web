@@ -122,7 +122,8 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [searchQuery, setSearchQuery] = useSessionState('manage-jobs:search', '');
   const [searchType, setSearchType] = useSessionState<SearchType>('manage-jobs:search-type', 'job_name');
-  const [selectedStatus, setSelectedStatus] = useSessionState<string>('manage-jobs:status', 'all');
+  // AG's default view is Active jobs; a different choice is kept for Back and refresh.
+  const [selectedStatus, setSelectedStatus] = useSessionState<string>('manage-jobs:status', '1');
   const [selectedSalesPerson, setSelectedSalesPerson] = useSessionState<string>('manage-jobs:sales-person', 'all');
   // P2-07: people who are the sales person on at least one job.
   const { data: salesPersons = [] } = useGetJobSalesPersonsQuery();
@@ -278,9 +279,14 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
     }
   };
 
+  // A new search or filter starts at page 1, but coming back (or refreshing) keeps the page.
+  const filtersKey = JSON.stringify([searchQuery, searchType, selectedStatus, selectedSalesPerson]);
+  const lastFiltersKey = useRef(filtersKey);
   useEffect(() => {
+    if (lastFiltersKey.current === filtersKey) return;
+    lastFiltersKey.current = filtersKey;
     setPagination(prev => ({ ...prev, pageIndex: 0 }));
-  }, [searchQuery, searchType, selectedStatus, selectedSalesPerson]);
+  }, [filtersKey, setPagination]);
 
   // ─── Columns with meta.format ──────────────────────────────────────────────
   const columns = useMemo<ColumnDef<ExtendedJob>[]>(

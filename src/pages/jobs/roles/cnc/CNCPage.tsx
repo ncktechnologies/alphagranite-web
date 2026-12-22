@@ -81,10 +81,13 @@ const CNCPage = () => {
         tableId: 'cnc-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        persistState: false,
+        // Back and a refresh return to the same filters and page (this tab only).
+        persistState: true,
+        persistIn: 'session',
     });
     const { drafters, drafterFilter, setDrafterFilter, filterValue: drafterId } = useDrafterFilter(
-        () => tableState.setPagination((prev) => ({ ...prev, pageIndex: 0 }))
+        () => tableState.setPagination((prev) => ({ ...prev, pageIndex: 0 })),
+        'cnc',
     );
 
     const skip = tableState.pagination.pageIndex * tableState.pagination.pageSize;

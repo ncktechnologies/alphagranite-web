@@ -11,6 +11,7 @@ import { useGetFabsQuery, Fab } from '@/store/api/job';
 import { useGetEmployeesQuery } from '@/store/api/employee';
 import { useTableState } from '@/hooks/use-table-state';
 import { useMemo, useState } from 'react';
+import { useSessionState } from '@/hooks/use-session-state';
 import { format, parseISO } from 'date-fns';
 import { serverCalendarDate } from '@/utils/date-utils';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -132,14 +133,16 @@ export function TemplatingPage() {
     }, [templaterEmployees]);
 
     // ─── Filter state ──────────────────────────────────────────────────────
-    const [templaterFilter, setTemplaterFilter] = useState<string>('all');
+    const [templaterFilter, setTemplaterFilter] = useSessionState<string>('templating:templater-filter', 'all');
 
     // ─── Table state ──────────────────────────────────────────────────────
     const tableState = useTableState({
         tableId: 'templating-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        persistState: false,
+        // Back and a refresh return to the same filters and page (this tab only).
+        persistState: true,
+        persistIn: 'session',
     });
 
     const skip = tableState.pagination.pageIndex * tableState.pagination.pageSize;

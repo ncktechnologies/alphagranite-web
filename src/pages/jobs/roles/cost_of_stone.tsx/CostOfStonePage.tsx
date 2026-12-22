@@ -71,7 +71,9 @@ const CostOfStonePage = () => {
         tableId: 'cost-of-stone-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        persistState: false,
+        // Back and a refresh return to the same filters and page (this tab only).
+        persistState: true,
+        persistIn: 'session',
     });
 
     const skip = tableState.pagination.pageIndex * tableState.pagination.pageSize;

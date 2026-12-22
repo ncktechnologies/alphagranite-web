@@ -1,4 +1,5 @@
 import { useMemo, useState } from 'react';
+import { useSessionState } from '@/hooks/use-session-state';
 import { useGetEmployeesQuery } from '@/store/api/employee';
 import { useGetRolesQuery } from '@/store/api/role';
 
@@ -6,8 +7,9 @@ import { useGetRolesQuery } from '@/store/api/role';
  * Drafter dropdown shared by the CAD widgets (Drafting, Revisions, Final Programming,
  * SlabSmith, CNC). `filterValue` is undefined for "All", 0 for "No Drafter", else the user id;
  * each page sends it as the parameter its endpoint filters on.
+ * With a `storageKey` the choice survives Back and a refresh (this tab only).
  */
-export function useDrafterFilter(onChange?: () => void) {
+export function useDrafterFilter(onChange?: () => void, storageKey?: string) {
   const { data: rolesData } = useGetRolesQuery();
   const drafterRoleId = useMemo(() => {
     const roles = (rolesData as any)?.data?.data ?? (rolesData as any)?.data ?? rolesData;
@@ -30,7 +32,10 @@ export function useDrafterFilter(onChange?: () => void) {
     }));
   }, [draftersData]);
 
-  const [drafterFilter, setDrafterFilterState] = useState('all');
+  const [memoryFilter, setMemoryFilter] = useState('all');
+  const [storedFilter, setStoredFilter] = useSessionState(`drafter-filter:${storageKey ?? ''}`, 'all');
+  const drafterFilter = storageKey ? storedFilter : memoryFilter;
+  const setDrafterFilterState = storageKey ? setStoredFilter : setMemoryFilter;
   const setDrafterFilter = (value: string) => {
     setDrafterFilterState(value);
     onChange?.(); // e.g. back to page 1

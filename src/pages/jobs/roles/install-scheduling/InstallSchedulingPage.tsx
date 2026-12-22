@@ -6,7 +6,8 @@ import { useGetFabsQuery, Fab, useGetFabsCompletionQuery } from '@/store/api/job
 import { useGetEmployeesQuery, useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useGetRolesQuery } from '@/store/api/role';
 import { useTableState } from '@/hooks/use-table-state';
-import { useMemo, useState } from 'react';
+import { useMemo } from 'react';
+import { useSessionState } from '@/hooks/use-session-state';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -153,14 +154,16 @@ export function InstallSchedulingPage() {
         [installers]
     );
 
-    const [installerFilter, setInstallerFilter] = useState('all');
+    const [installerFilter, setInstallerFilter] = useSessionState('install-scheduling:installer-filter', 'all');
 
     // Use independent table state
     const tableState = useTableState({
         tableId: 'install-scheduling-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        persistState: false,
+        // Back and a refresh return to the same filters and page (this tab only).
+        persistState: true,
+        persistIn: 'session',
     });
 
     const skip = tableState.pagination.pageIndex * tableState.pagination.pageSize;
@@ -214,7 +217,7 @@ export function InstallSchedulingPage() {
         salesPersons,
     ]);
 
-    const [dateGrouping, setDateGrouping] = useState<'date' | 'month' | 'none'>('month');
+    const [dateGrouping, setDateGrouping] = useSessionState<'date' | 'month' | 'none'>('install-scheduling:date-grouping', 'month');
 
     const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsCompletionQuery(queryParams);
     const jobsData: IJob[] = data?.data?.map(transformFabToJob) || [];

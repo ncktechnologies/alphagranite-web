@@ -109,8 +109,9 @@ export function AfterDraftSalesPage() {
         tableId: 'sct-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        // Filters always start fresh: neither Back nor a reload keeps them.
-        persistState: false,
+        // Back and a refresh return to the same filters and page (this tab only).
+        persistState: true,
+        persistIn: 'session',
     });
 
     // Calculate skip value for pagination

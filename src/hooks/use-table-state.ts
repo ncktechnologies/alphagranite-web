@@ -25,27 +25,16 @@ export interface UseTableStateOptions {
   defaultDateFilter?: string;
   /** Default schedule filter */
   defaultScheduleFilter?: string;
+  /** Default install status filter ('all' | 'complete' | 'incomplete') */
+  defaultInstallStatusFilter?: string;
   /** Enable localStorage persistence */
   persistState?: boolean;
   /** 'session' keeps state only for this browser tab, so Back restores it without it sticking forever */
   persistIn?: 'local' | 'session';
 }
 
-// Session-kept filters (persistIn: 'session') are for Back, not for a reload: a full page
-// reload starts every such table fresh. This runs once per page load, so in-app navigation
-// later in the session still restores them.
-function clearSessionTableStatesOnReload() {
-  try {
-    const navigation = performance.getEntriesByType('navigation')[0] as PerformanceNavigationTiming | undefined;
-    if (navigation?.type !== 'reload') return;
-    Object.keys(sessionStorage)
-      .filter((key) => key.startsWith('table-state-'))
-      .forEach((key) => sessionStorage.removeItem(key));
-  } catch {
-    // Storage unavailable (private mode etc.): nothing to clear
-  }
-}
-if (typeof window !== 'undefined') clearSessionTableStatesOnReload();
+// Session-kept filters (persistIn: 'session') last for the browser tab: Back and a refresh
+// both return to them, and a new tab starts fresh.
 
 // A search stays in its box until the user clears it, even after navigating away
 // and back. It is kept apart from the other table state (per tab, in sessionStorage)
@@ -89,6 +78,7 @@ export function useTableState(options: UseTableStateOptions) {
     defaultPagination = DEFAULT_PAGINATION,
     defaultDateFilter = 'all',
     defaultScheduleFilter = 'all',
+    defaultInstallStatusFilter = 'all',
     persistState = true,
     persistIn = 'local',
   } = options;
@@ -140,7 +130,7 @@ export function useTableState(options: UseTableStateOptions) {
       scheduleFilter: defaultScheduleFilter,
       salesPersonFilter: 'all',
       currentStageFilter: 'all',
-      installStatusFilter: 'all',
+      installStatusFilter: defaultInstallStatusFilter,
       dateRange: undefined,
     };
   };
@@ -276,11 +266,11 @@ export function useTableState(options: UseTableStateOptions) {
       fabTypeFilter: 'all',
       scheduleFilter: defaultScheduleFilter,
       currentStageFilter: 'all',
-      installStatusFilter: 'all',
+      installStatusFilter: defaultInstallStatusFilter,
       dateRange: undefined,
     };
     setState(freshState);
-  }, [defaultPagination, defaultDateFilter, defaultScheduleFilter]);
+  }, [defaultPagination, defaultDateFilter, defaultScheduleFilter, defaultInstallStatusFilter]);
 
   // Clear stored state from localStorage
   const clearStoredState = useCallback(() => {
