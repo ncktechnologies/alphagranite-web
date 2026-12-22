@@ -368,6 +368,8 @@ export function TurnaroundTimesReport() {
                 </div>
             </div>
 
+            <p className="text-xs text-muted-foreground">Days are working days (Monday to Friday). Weekends aren't counted.</p>
+
             {/* Stage Averages Widgets */}
             {stageAverages && Object.keys(stageAverages).length > 0 && (
                 <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-4">

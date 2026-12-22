@@ -457,6 +457,8 @@ export function ServiceLevelReport() {
                 </div>
             )}
 
+            <p className="text-xs text-muted-foreground">Days are working days (Monday to Friday). Weekends aren't counted.</p>
+
             {widgets && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
                     <Card className="p-4"><div className="text-sm text-text-foreground">Total Active FABs</div><div className="text-2xl font-semibold">{widgets.total_active_fab_ids}</div></Card>
