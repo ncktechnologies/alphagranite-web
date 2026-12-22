@@ -4,6 +4,7 @@ import type { AxiosRequestConfig, AxiosError } from 'axios';
 import { toast } from 'sonner';
 import qs from 'qs';
 import { fromServerPayload, toServerPayload } from '@/lib/app-timezone';
+import { runningTimerPage, runningTimersFromError } from '@/lib/stage-move-guard';
 
 declare module 'qs';
 
@@ -274,7 +275,21 @@ export const axiosBaseQuery =
           data?.message ||
           "An unexpected error occurred.";
 
-        if (!skipToast) toast.error(errorMessage);
+        if (!skipToast) {
+          // A stage move refused because a timer is running links to the page holding the timer.
+          const timerPage = status === 409 ? runningTimerPage(runningTimersFromError(data)) : null;
+          if (timerPage) {
+            toast.error(errorMessage, {
+              duration: 10000,
+              action: {
+                label: 'Open FAB',
+                onClick: () => window.location.assign(`${import.meta.env.BASE_URL.replace(/\/$/, '')}${timerPage}`),
+              },
+            });
+          } else {
+            toast.error(errorMessage);
+          }
+        }
 
         return {
           error: {
