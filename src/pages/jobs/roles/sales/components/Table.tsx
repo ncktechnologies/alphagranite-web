@@ -154,7 +154,11 @@ export const JobSalesTable = ({
         pageIndex: 0,
         pageSize: 25,
     });
-    const [sorting, setSorting] = useState<SortingState>([]);
+    const [localSorting, setLocalSorting] = useState<SortingState>([]);
+    // With a tableState the page owns the sort (ON HOLD is sorted on the server, and the
+    // choice is kept for Back/refresh); otherwise it's local to this table.
+    const sorting = tableState?.sorting ?? localSorting;
+    const setSorting = tableState?.setSorting ?? setLocalSorting;
     const [localSearchQuery, setLocalSearchQuery] = useState('');
     const [searchType, setSearchType] = useState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('fab_id');
     const [localDateFilter, setLocalDateFilter] = useState<string>('all');
@@ -1409,7 +1413,9 @@ export const JobSalesTable = ({
                     </div>
                 );
             },
-            enableSorting: false,
+            // Sorted on the server (on-hold FABs first or last across all pages).
+            enableSorting: true,
+            sortDescFirst: true,
             size: 80,
             meta: {
                 format: (value: boolean) => value ? 'On Hold' : 'Active',

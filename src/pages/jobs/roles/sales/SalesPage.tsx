@@ -1,5 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useSessionState } from '@/hooks/use-session-state';
+import { fabListSortBy } from '@/lib/fab-list-sort';
 import { format } from 'date-fns';
 import { Link, useLocation } from 'react-router';
 import { Container } from '@/components/common/container';
@@ -113,7 +114,7 @@ export function SalesPage() {
         const params: any = {
             skip,
             limit: tableState.pagination.pageSize,
-            sort_by: 'fab_id_desc', // newest FABs first
+            sort_by: fabListSortBy(tableState.sorting), // newest FABs first unless sorting by ON HOLD
         };
         if (statusFilter === 'archived') params.status_slug = 'archived';
         else if (statusFilter !== 'all') params.status_id = statusFilter === 'active' ? 1 : 0;
@@ -159,6 +160,7 @@ export function SalesPage() {
         tableState.dateRange,
         salesPersons,
         statusFilter,
+        tableState.sorting,
     ]);
 
     const { data, isLoading, error, isError, isFetching, currentData } = useGetFabsQuery(queryParams);
