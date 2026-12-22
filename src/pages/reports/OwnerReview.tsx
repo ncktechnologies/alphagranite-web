@@ -17,6 +17,7 @@ import { exportTableToCSV } from '@/lib/exportToCsv';
 import { cn } from '@/lib/utils';
 import { BackButton } from '@/components/common/BackButton';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
+import { withSlabSmithName } from '@/lib/slabsmith-name';
 
 // ─── Stage order (matches DASHBOARD_WIDGETS) ─────────────────────────────
 const STAGE_ORDER = [
@@ -58,7 +59,7 @@ export const formatStage = (stage: string) => {
         return STAGE_DISPLAY_MAP[normalized];
     }
     // Default: replace underscores, capitalize each word
-    return stage.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase());
+    return withSlabSmithName(stage.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase()));
 };
 
 interface StageRow {

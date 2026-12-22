@@ -11,6 +11,7 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { exportTableToCSV } from '@/lib/exportToCsv';
 import { BackButton } from '@/components/common/BackButton';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
+import { withSlabSmithName } from '@/lib/slabsmith-name';
 
 // ─── Stage order (matches DASHBOARD_WIDGETS) ─────────────────────────────
 const STAGE_ORDER = [
@@ -34,7 +35,7 @@ const normalizeStage = (stage: string): string => {
 };
 
 export const formatStage = (s: string) =>
-    s.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase());
+    withSlabSmithName(s.replace(/[-_]/g, ' ').replace(/\b\w/g, (c) => c.toUpperCase()));
 
 interface KpiItem { label: string; value: string | number; }
 interface StageRow { stage: string; count: number; }

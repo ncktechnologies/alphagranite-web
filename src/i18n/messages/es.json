@@ -189,8 +189,8 @@
   "FILES.WILL_APPEAR": "Los archivos aparecerán aquí una vez cargados",
   "FILES.SESSION_PAUSED": "La sesión está pausada. Reanude para habilitar la carga de archivos",
   
-  "SLABSMITH.TITLE": "Slab Smith",
-  "SLABSMITH.FILES": "Archivos de Slab Smith",
+  "SLABSMITH.TITLE": "SlabSmith",
+  "SLABSMITH.FILES": "Archivos de SlabSmith",
   "SLABSMITH.SUBMIT_WORK": "Enviar Trabajo de SlabSmith",
   "SLABSMITH.UPLOAD_FILES": "Cargar Archivos de SlabSmith",
   
@@ -215,7 +215,7 @@
   "BACK_TO_SALES.TITLE": "Volver a Ventas",
   "BACK_TO_SALES.FILES": "Archivos de Volver a Ventas",
   "BACK_TO_SALES.SUBMIT_WORK": "Enviar Trabajo",
-  "BACK_TO_SALES.APPROVE_SEND": "Aprobar y Enviar a Slab Smith",
+  "BACK_TO_SALES.APPROVE_SEND": "Aprobar y Enviar a SlabSmith",
   
   "TIMER.START": "Iniciar",
   "TIMER.PAUSE": "Pausar",

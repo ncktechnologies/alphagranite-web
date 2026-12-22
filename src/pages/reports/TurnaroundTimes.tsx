@@ -22,6 +22,7 @@ import { getFabIdLink, getJobNumberLink, renderLink } from '@/lib/reportLinks';
 import { FabInfoCell } from '@/components/common/fabInfo';
 import { BackButton } from '@/components/common/BackButton';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
+import { withSlabSmithName } from '@/lib/slabsmith-name';
 
 const fabTypeColorMap: Record<string, string> = {
     standard: '#9eeb47',
@@ -373,7 +374,7 @@ export function TurnaroundTimesReport() {
                     {Object.entries(stageAverages).map(([stage, days]) => days !== null && (
                         <Card key={stage} className="p-4 shadow-[0px_4px_5px_0px_rgba(0,0,0,0.03)] border border-border rounded-[12px] bg-background">
                             <p className="text-xs text-text-foreground font-medium uppercase tracking-wider">
-                                {stage.replace(/_/g, ' ')}
+                                {withSlabSmithName(stage.replace(/_/g, ' '))}
                             </p>
                             <p className="text-2xl font-semibold mt-2 text-secondary-foreground">
                                 {typeof days === 'number' ? days.toFixed(1) : days} days

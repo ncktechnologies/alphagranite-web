@@ -88,7 +88,7 @@ export const SubmissionModal = ({ open, onClose, drafting, uploadedFiles, draftS
     }
 
     if (!isConfirmed) {
-      toast.error('Please confirm the slabsmith work is completed by checking the box.');
+      toast.error('Please confirm the SlabSmith work is completed by checking the box.');
       return;
     }
 
@@ -164,10 +164,10 @@ export const SubmissionModal = ({ open, onClose, drafting, uploadedFiles, draftS
         updated_by: userId
       }).unwrap();
 
-      toast.success('Slab smith work submitted successfully');
+      toast.success('SlabSmith work submitted successfully');
       onClose(true);
     } catch (err: any) {
-      toast.error(err?.data?.message || 'Failed to submit slabsmith work');
+      toast.error(err?.data?.message || 'Failed to submit SlabSmith work');
       onClose(false);
     } finally {
       setIsSubmitting(false);
@@ -186,7 +186,7 @@ export const SubmissionModal = ({ open, onClose, drafting, uploadedFiles, draftS
       <DialogContent className="max-w-2xl max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <div className="border-b">
-            <DialogTitle className="text-[16px] font-semibold py-2">Submit Slab Smith Work</DialogTitle>
+            <DialogTitle className="text-[16px] font-semibold py-2">Submit SlabSmith Work</DialogTitle>
             <span className="ml-3 text-sm font-normal text-muted-foreground">
               FAB ID: {fabId}
             </span>
@@ -203,7 +203,7 @@ export const SubmissionModal = ({ open, onClose, drafting, uploadedFiles, draftS
                   <FormLabel>Notes</FormLabel>
                   <FormControl>
                     <Textarea
-                      placeholder="Add notes about the slabsmith work..."
+                      placeholder="Add notes about the SlabSmith work..."
                       className="resize-none"
                       {...field}
                     />

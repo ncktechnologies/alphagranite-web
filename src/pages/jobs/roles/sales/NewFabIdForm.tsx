@@ -1618,7 +1618,7 @@ const NewFabIdForm = () => {
                                     }
                                   />
                                 </FormControl>
-                                <FormLabel className="font-normal">Slab smith (AG) not needed</FormLabel>
+                                <FormLabel className="font-normal">SlabSmith (AG) not needed</FormLabel>
                               </FormItem>
                             )}
                           />

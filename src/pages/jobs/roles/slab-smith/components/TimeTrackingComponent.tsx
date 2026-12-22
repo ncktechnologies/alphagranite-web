@@ -296,7 +296,7 @@ export const TimeTrackingComponent = ({
     <div className="border-none">
       <SessionTimerPanel
         title="SlabSmith session"
-        startLabel="Start slabsmith session"
+        startLabel="Start SlabSmith session"
         isActive={isDrafting}
         isPaused={isPaused}
         hasEnded={hasEnded}

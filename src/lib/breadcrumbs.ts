@@ -1,5 +1,6 @@
 import { MENU_SIDEBAR, SETTINGS_NAV } from '@/config/menu.config';
 import { MenuConfig, MenuItem } from '@/config/types';
+import { withSlabSmithName } from '@/lib/slabsmith-name';
 
 export interface Crumb {
   title: string;
@@ -35,7 +36,7 @@ export function humanizeSegment(segment: string): string {
     .map((w) => ACRONYMS[w.toLowerCase()] ?? w.toLowerCase());
   if (!words.length) return segment;
   const [first, ...rest] = words;
-  return [first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' ');
+  return withSlabSmithName([first.charAt(0).toUpperCase() + first.slice(1), ...rest].join(' '));
 }
 
 /** Settings pages live outside the sidebar tree; graft them in so they resolve. */

@@ -199,7 +199,7 @@ const SlabSmithPage = () => {
             <div className="">
                 <Container>
                     <Toolbar className=' '>
-                        <ToolbarHeading title="SlabSmith" description="View and manage slabsmith " />
+                        <ToolbarHeading title="SlabSmith" description="View and manage SlabSmith" />
                     </Toolbar>
                     <div className="space-y-4 mt-4">
                         <Skeleton className="h-16 w-full" />
@@ -234,7 +234,7 @@ const SlabSmithPage = () => {
         <div className="">
             <Container>
                 <Toolbar className=' '>
-                    <ToolbarHeading title="SlabSmith" description="View and manage slabsmith requests" />
+                    <ToolbarHeading title="SlabSmith" description="View and manage SlabSmith" />
                 </Toolbar>
                 <CurrentStageProvider
                     value={{
@@ -265,7 +265,7 @@ const SlabSmithPage = () => {
                         onAssignSlabSmithClick={handleAssignSlabSmithClick}
                         onReassignSlabSmithClick={handleReassignSlabSmithClick}
                         visibleColumns={['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'slabsmith_completed', 'slabsmith_notes', 'slabsmith_operator', 'timer_status', 'slabsmith_clock_complete']}
-                        timerStatusTitle="SLABSMITH Status"
+                        timerStatusTitle="SlabSmith Status"
                         // 👇 Pass permission props
                         canAddNote={canAddNote}
                         canToggleOnHold={canToggleOnHold}

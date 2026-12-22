@@ -353,7 +353,7 @@ export const DraftReviewDetailsPage = () => {
                                     <div className="flex items-center gap-2 flex-wrap">
                                         {slabSmithNeeded && (
                                             <Badge variant={isSlabSmithActivityComplete ? "success" : "destructive"}>
-                                                {isSlabSmithActivityComplete ? "Slab Smith Complete" : "Slab Smith Incomplete"}
+                                                {isSlabSmithActivityComplete ? "SlabSmith Complete" : "SlabSmith Incomplete"}
                                             </Badge>
                                         )}
                                         <Can action="create" on="SCT">

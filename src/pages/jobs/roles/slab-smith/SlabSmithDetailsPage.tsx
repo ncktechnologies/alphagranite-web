@@ -185,7 +185,7 @@ export function SlabSmithDetailsPage() {
         }).unwrap();
 
         await refetchSSSession();
-        toast.success('Slabsmith session started');
+        toast.success('SlabSmith session started');
       } catch (error) {
         console.error('Failed to start session:', error);
         return;

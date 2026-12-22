@@ -1,5 +1,6 @@
 import { useSelector } from 'react-redux';
 import type { RootState } from '@/store';
+import { withSlabSmithName } from '@/lib/slabsmith-name';
 
 /**
  * JOB WORKFLOW & ROLE-BASED ACCESS CONTROL
@@ -68,7 +69,7 @@ export const STAGE_DISPLAY_MAP: Record<string, string> = {
 
 export const getStageDisplayName = (stage?: string) => {
     if (!stage) return 'Unknown';
-    return STAGE_DISPLAY_MAP[stage] || stage.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase());
+    return STAGE_DISPLAY_MAP[stage] || withSlabSmithName(stage.replace(/_/g, ' ').replace(/\b\w/g, (char) => char.toUpperCase()));
 };
 
 /**

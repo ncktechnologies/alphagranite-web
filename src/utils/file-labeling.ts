@@ -15,7 +15,7 @@ export const WORKFLOW_STAGES: Record<string, FileLabel> = {
   'pre_draft_review': { stage: 'pre_draft_review', label: 'Pre-Draft Review', color: 'text-indigo-700', bgColor: 'bg-indigo-100' },
   'sales_ct': { stage: 'sales_ct', label: 'Sales CT', color: 'text-yellow-700', bgColor: 'bg-yellow-100' },
   'slab_smith': { stage: 'slab_smith', label: 'SlabSmith', color: 'text-red-700', bgColor: 'bg-red-100' },
-  'slab_smith_request': { stage: 'slab_smith_request', label: 'SlabSmith Request', color: 'text-red-700', bgColor: 'bg-red-100' },
+  'slab_smith_request': { stage: 'slab_smith_request', label: 'SlabSmith', color: 'text-red-700', bgColor: 'bg-red-100' },
   'cut_list': { stage: 'cut_list', label: 'Cut List', color: 'text-purple-700', bgColor: 'bg-purple-100' },
   'final_programming': { stage: 'final_programming', label: 'Final Programming', color: 'text-purple-700', bgColor: 'bg-purple-100' },
   'cnc': { stage: 'cnc', label: 'CNC', color: 'text-cyan-700', bgColor: 'bg-cyan-100' },

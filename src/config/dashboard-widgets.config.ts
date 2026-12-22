@@ -75,7 +75,7 @@ export const DASHBOARD_WIDGETS: WidgetConfig[] = [
   // SlabSmith (5)
   {
     id: 'SlabSmith Request',
-    title: 'SlabSmith Request',
+    title: 'SlabSmith',
     requiredPermission: 'SlabSmith Request',
     requiredAction: 'read',
     component: 'StatWidget',
@@ -303,7 +303,7 @@ export const stageNameMap: Record<string, string> = {
   'pre_draft_review': 'Pre-Draft Review',
   'drafting': 'Drafting',
   'sales_ct': 'SCT',
-  'slab_smith_request': 'SlabSmith Request',
+  'slab_smith_request': 'SlabSmith',
   'final_programming': 'Final Programming',
   'cut_list': 'Cut List',
   'cnc': 'CNC Programming',

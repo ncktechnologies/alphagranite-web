@@ -78,7 +78,7 @@ export const ApproveAndSendToSlabSmithModal = ({
             </AlertIcon>
             <AlertTitle>
               Approved and Sent <br />
-              FAB approved and sent to Slab Smith successfully
+              FAB approved and sent to SlabSmith successfully
             </AlertTitle>
           </Alert>
         ),
@@ -102,13 +102,13 @@ export const ApproveAndSendToSlabSmithModal = ({
       <DialogContent className="max-w-lg max-h-[90vh] overflow-y-auto">
         <DialogHeader>
           <DialogTitle className="text-[16px] font-semibold py-2 border-b">
-            Approve and Send to Slab Smith
+            Approve and Send to SlabSmith
           </DialogTitle>
         </DialogHeader>
 
         <div className="space-y-2 pt-5 pb-6">
           <p className="font-semibold text-foreground leading-4">{fabId}</p>
-          <p className="text-sm text-foreground">Approve FAB and send to Slab Smith processing</p>
+          <p className="text-sm text-foreground">Approve FAB and send to SlabSmith processing</p>
         </div>
 
         <Form {...form}>
