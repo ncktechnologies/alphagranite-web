@@ -62,6 +62,8 @@ export interface DataGridProps<TData extends object> {
   groupByDate?: boolean; 
   dateKey?: keyof TData; 
   dateGrouping?: 'date' | 'month' | 'none'; // New: grouping mode
+  /** What a row is called in a date group's count, singular and plural. Default: row / rows. */
+  groupCountNoun?: [string, string];
   summaryRow?: Partial<Record<string, ReactNode>>;
   tableLayout?: {
     dense?: boolean;

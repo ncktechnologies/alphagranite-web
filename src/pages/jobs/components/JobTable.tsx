@@ -1764,6 +1764,7 @@ export const JobTable = ({
             groupByDate
             dateKey="date"
             dateGrouping={dateGrouping}
+            groupCountNoun={['FAB', 'FABs']}
             tableLayout={{
                 columnsPinnable: true,
                 columnsMovable: true,
