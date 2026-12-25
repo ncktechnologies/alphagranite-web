@@ -53,6 +53,7 @@ import { UniversalUploadModal } from '@/components/universal-upload';
 import { Input } from '@/components/ui/input';
 import Popup from '@/components/ui/popup';
 import { addWorkingHours, createLocalDateTime } from '@/lib/shop-time';
+import { SHOP_REVISION_TYPE_OPTIONS } from '@/lib/report-corrections';
 
 // ─── Constants & Helpers ──────────────────────────────────────────────────
 
@@ -1461,9 +1462,9 @@ const FabDetailsPage = () => {
                                     <SelectValue placeholder="Select revision type" />
                                 </SelectTrigger>
                                 <SelectContent>
-                                    <SelectItem value="Final Programming">Final Programming</SelectItem>
-                                    <SelectItem value="CNC Programming">CNC Programming</SelectItem>
-                                    <SelectItem value="Material Issue">Material Issue</SelectItem>
+                                    {SHOP_REVISION_TYPE_OPTIONS.map((option) => (
+                                        <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                    ))}
                                 </SelectContent>
                             </Select>
                             <Label htmlFor="revision-note" className="text-xs uppercase tracking-wide text-muted-foreground">
