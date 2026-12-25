@@ -1,6 +1,8 @@
-import { useState, useEffect, useCallback } from 'react';
+import { useState, useEffect, useCallback, useRef } from 'react';
 import { PaginationState, SortingState } from '@tanstack/react-table';
 import { DateRange } from 'react-day-picker';
+import { usePreference } from '@/hooks/use-preference';
+import { pageSizePreferenceKey, parsePageSizePreference } from '@/lib/preferences';
 
 export interface TableState {
   pagination: PaginationState;
@@ -63,6 +65,22 @@ export function writeStoredSearch(tableId: string, search: StoredSearch) {
   }
 }
 
+const tableStateStorageKey = (tableId: string) => `table-state-${tableId}`;
+
+/**
+ * True when this table already has filters and a page kept on this computer (or, for
+ * `session`, in this tab). That state wins over a saved preference: Back and refresh
+ * return to what was on screen, and a saved default only fills in a fresh visit.
+ */
+export function hasStoredTableState(tableId: string, persistIn: 'local' | 'session' = 'local'): boolean {
+  try {
+    const storage = persistIn === 'session' ? sessionStorage : localStorage;
+    return storage.getItem(tableStateStorageKey(tableId)) !== null;
+  } catch {
+    return false;
+  }
+}
+
 const DEFAULT_PAGINATION: PaginationState = {
   pageIndex: 0,
   pageSize: 25,
@@ -83,7 +101,7 @@ export function useTableState(options: UseTableStateOptions) {
     persistIn = 'local',
   } = options;
 
-  const STORAGE_KEY = `table-state-${tableId}`;
+  const STORAGE_KEY = tableStateStorageKey(tableId);
   const getStorage = () => (persistIn === 'session' ? sessionStorage : localStorage);
 
   const getInitialState = (): TableState => {
@@ -135,7 +153,29 @@ export function useTableState(options: UseTableStateOptions) {
     };
   };
 
+  // Read before the state below is first written back to storage.
+  const [hadStoredState] = useState(() => persistState && hasStoredTableState(tableId, persistIn));
   const [state, setState] = useState<TableState>(getInitialState);
+
+  // The page size the user last chose for this table is saved to their account, so it
+  // is their default on any computer. State already kept here (above) still wins.
+  const pageSizePreference = usePreference<unknown>(pageSizePreferenceKey(tableId), null);
+  const savedPageSize = parsePageSizePreference(pageSizePreference.value);
+  const savePageSize = pageSizePreference.save;
+  const pageSizeSettled = useRef(hadStoredState);
+  const paginationRef = useRef(state.pagination);
+  paginationRef.current = state.pagination;
+
+  useEffect(() => {
+    if (pageSizeSettled.current || pageSizePreference.isLoading) return;
+    pageSizeSettled.current = true;
+    if (savedPageSize === null) return;
+    setState((prev) =>
+      prev.pagination.pageSize === savedPageSize
+        ? prev
+        : { ...prev, pagination: { pageIndex: 0, pageSize: savedPageSize } },
+    );
+  }, [pageSizePreference.isLoading, savedPageSize]);
 
   useEffect(() => {
     if (typeof window === 'undefined') return;
@@ -165,11 +205,20 @@ export function useTableState(options: UseTableStateOptions) {
 
   // Individual setters for better TypeScript support
   const setPagination = useCallback((value: PaginationState | ((prev: PaginationState) => PaginationState)) => {
+    const current = paginationRef.current;
+    const next = typeof value === 'function' ? value(current) : value;
+    if (next.pageSize !== current.pageSize) {
+      // The user picked a page size: it is theirs from now on, and no saved value replaces it.
+      pageSizeSettled.current = true;
+      savePageSize(next.pageSize).catch(() => {
+        // Not saved (offline, or the server refused): the choice still applies on this computer.
+      });
+    }
     setState((prev) => ({
       ...prev,
       pagination: typeof value === 'function' ? value(prev.pagination) : value,
     }));
-  }, []);
+  }, [savePageSize]);
 
   const setSorting = useCallback((value: SortingState | ((prev: SortingState) => SortingState)) => {
     setState((prev) => ({

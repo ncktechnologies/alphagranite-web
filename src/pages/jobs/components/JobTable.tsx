@@ -49,6 +49,7 @@ import { formatNumber } from '@/lib/report-format';
 import { useSessionState } from '@/hooks/use-session-state';
 import { isSameFabType, useFabTypeNames } from '@/hooks/use-fab-type-names';
 import { type DateFilterOption, orderDateFilterOptions } from '@/lib/date-filter-options';
+import { DefaultFilterControl, type DefaultFilterProps } from './DefaultFilterControl';
 
 // Date filter choices; shown with the selected one first, then All Date (orderDateFilterOptions).
 const DATE_FILTER_OPTIONS: DateFilterOption[] = [
@@ -74,6 +75,8 @@ interface JobTableProps {
     showSalesPersonFilter?: boolean;
     salesPersons?: string[] | any[];
     salesPersonFilterLabel?: string;
+    /** Lets the user keep the Sales Person filter as their own default (SCT). */
+    salesPersonDefault?: DefaultFilterProps;
     showInstallerFilter?: boolean;
     installers?: Array<{ id: string | number; name: string }>;
     installerFilter?: string;
@@ -146,6 +149,7 @@ export const JobTable = ({
     showSalesPersonFilter = false,
     salesPersons = [],
     salesPersonFilterLabel = "Sales Person",
+    salesPersonDefault,
     showInstallerFilter = false,
     installers = [],
     installerFilter = "all",
@@ -1927,6 +1931,9 @@ export const JobTable = ({
                                     ))}
                                 </SelectContent>
                             </Select>
+                        )}
+                        {showSalesPersonFilter && salesPersonDefault && (
+                            <DefaultFilterControl current={salesPersonFilter} {...salesPersonDefault} />
                         )}
 
                         {/* Installer filter */}
