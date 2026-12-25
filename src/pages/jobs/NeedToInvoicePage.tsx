@@ -596,6 +596,7 @@ export const NeedToInvoicePage = () => {
             groupByDate
             dateKey="invoiced_at"
             dateGrouping="date"
+            groupCountNoun={['job', 'jobs']}
             tableLayout={{
               columnsPinnable: true,
               columnsMovable: true,
@@ -663,6 +664,7 @@ export const NeedToInvoicePage = () => {
             groupByDate
             dateKey="invoiced_at"
             dateGrouping="date"
+            groupCountNoun={['job', 'jobs']}
             tableLayout={{
               columnsPinnable: true,
               columnsMovable: true,
@@ -709,7 +711,7 @@ export const NeedToInvoicePage = () => {
                   </CardHeading>
                 </CardHeader>
                 <CardTable>
-                  <ScrollArea>
+                  <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-[calc(100vh-200px)] [&>[data-radix-scroll-area-viewport]]:pb-4">
                     <DataGridTable />
                     <ScrollBar orientation="horizontal" />
                   </ScrollArea>

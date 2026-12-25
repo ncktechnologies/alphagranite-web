@@ -20,6 +20,7 @@ import { installerTimerApi, templaterTimerApi } from "./api/jobTimers";
 import { reportApi } from "./api/report";
 import {auditApi} from "./api/audit";
 import { notificationApi } from "./api/notification";
+import { preferencesApi } from "./api/preferences";
 
 
 
@@ -48,6 +49,7 @@ const rootReducer = combineReducers({
     [reportApi.reducerPath]: reportApi.reducer,
     [auditApi.reducerPath]: auditApi.reducer,
     [notificationApi.reducerPath]: notificationApi.reducer,
+    [preferencesApi.reducerPath]: preferencesApi.reducer,
 });
 
 export type RootState = ReturnType<typeof rootReducer>;
@@ -78,7 +80,8 @@ const store = configureStore({
                 installerTimerApi.middleware,
                 reportApi.middleware,
                 auditApi.middleware,
-                notificationApi.middleware
+                notificationApi.middleware,
+                preferencesApi.middleware
             ),
 
 });

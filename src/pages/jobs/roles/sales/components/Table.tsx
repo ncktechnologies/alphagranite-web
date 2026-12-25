@@ -30,6 +30,9 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import type { AllPagesExport } from '@/lib/download-export';
+import { isServerSortable, type SortKeys } from '@/lib/table-export';
 import { useGetFabTypesQuery, useToggleFabOnHoldMutation } from '@/store/api/job';
 import { Switch } from '@/components/ui/switch';
 import { useNavigate, Link } from 'react-router-dom';
@@ -104,6 +107,13 @@ interface JobTableProps {
     onStatusFilterChange?: (value: FabStatusFilter) => void;
     /** Show Archive / Delete (and Restore in the Archived view) in the row menu */
     canRemoveFab?: boolean;
+    /**
+     * Columns the server sorts over the whole list (column id -> sort name). With it the
+     * page owns the sort and sends it with the request; other columns cannot be sorted.
+     */
+    serverSortKeys?: SortKeys;
+    /** Where "Export CSV > All pages" gets every FAB matching the current filters. */
+    exportAll?: AllPagesExport;
 }
 
 export type FabStatusFilter = 'all' | 'active' | 'on_hold' | 'archived';
@@ -146,6 +156,8 @@ export const JobSalesTable = ({
     onStatusFilterChange,
     scrollRestoreKey,
     canRemoveFab = false,
+    serverSortKeys,
+    exportAll,
 }: JobTableProps) => {
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     useScrollRestoration(scrollRestoreKey ?? '', scrollAreaRef, !!scrollRestoreKey && !isLoading && jobs.length > 0);
@@ -1430,8 +1442,14 @@ export const JobSalesTable = ({
     ]);
 
     // ── Filter columns ──────────────────────────────────────────────────────
+    // Sorting happens on the server for the whole list, so a column it cannot sort gets no sort control.
+    const serverSorting = useBackendPagination && !!serverSortKeys;
     const columns = useMemo(() => {
-        return baseColumns.filter(column => {
+        const sortable = (column: ColumnDef<IJob>): ColumnDef<IJob> =>
+            serverSorting && column.enableSorting !== false && !isServerSortable(column.id, serverSortKeys!)
+                ? { ...column, enableSorting: false }
+                : column;
+        return baseColumns.map(sortable).filter(column => {
             if (column.id === 'actions') return true;
             if (column.id === 'select') return enableMultiSelect;
             if (column.id === 'drafter') {
@@ -1448,7 +1466,7 @@ export const JobSalesTable = ({
             }
             return true;
         });
-    }, [baseColumns, filteredData, visibleColumns, enableMultiSelect, showDrafterColumn, canToggleOnHold]);
+    }, [baseColumns, filteredData, visibleColumns, enableMultiSelect, showDrafterColumn, canToggleOnHold, serverSorting, serverSortKeys]);
 
     const table = useReactTable({
         columns,
@@ -1458,12 +1476,17 @@ export const JobSalesTable = ({
             : Math.ceil(filteredData.length / pagination.pageSize),
         state: { pagination, sorting },
         onPaginationChange: setPagination,
-        onSortingChange: setSorting,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            // A new order over the whole list starts again from its first page.
+            if (serverSorting) setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+        },
         getCoreRowModel: getCoreRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
         manualPagination: useBackendPagination,
+        manualSorting: serverSorting,
         enableColumnResizing: true,
         columnResizeMode: 'onEnd',
         meta: {
@@ -1670,11 +1693,13 @@ export const JobSalesTable = ({
                         )}
 
                         {/* Export CSV – controlled by canExport */}
-                        {canExport && (
+                        {canExport && (exportAll ? (
+                            <DataGridExportMenu table={table} filename="FabId" allPages={exportAll} totalRows={totalRecords} />
+                        ) : (
                             <Button variant="outline" onClick={() => exportTableToCSV(table, "FabId")}>
                                 Export CSV
                             </Button>
-                        )}
+                        ))}
                     </CardToolbar>
                 </CardHeader>
 

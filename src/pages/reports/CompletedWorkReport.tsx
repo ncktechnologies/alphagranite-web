@@ -10,6 +10,7 @@ import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { useDrafterFilter } from '@/hooks/use-drafter-filter';
+import { usePageTitle } from '@/hooks/use-page-title';
 import { CompletedWorkReportParams, useGetCompletedWorkReportQuery } from '@/store/api/report';
 import { ReportTableShell } from './component/ReportTableShell';
 
@@ -82,6 +83,7 @@ export function CompletedWorkReport() {
   const rows: CompletedWorkRow[] = report?.items ?? [];
   const personLabel: string = report?.person_label ?? 'Drafter';
   const departmentLabel = DEPARTMENTS.find((d) => d.value === department)?.label ?? 'CAD';
+  usePageTitle({ page: `${departmentLabel} Completed` });
 
   const columns = useMemo<ColumnDef<CompletedWorkRow>[]>(
     () => [

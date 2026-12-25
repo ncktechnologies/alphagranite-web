@@ -1,5 +1,5 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
-import { readStoredSearch, writeStoredSearch } from './use-table-state';
+import { hasStoredTableState, readStoredSearch, writeStoredSearch } from './use-table-state';
 
 // Vitest runs in node here: give the hook's helpers a sessionStorage to work with.
 class MemoryStorage {
@@ -36,5 +36,40 @@ describe('stored table search (P1-11)', () => {
     writeStoredSearch('b', { searchQuery: '', searchType: 'fab_id' });
     expect(readStoredSearch('a').searchQuery).toBe('1');
     expect(readStoredSearch('b')).toEqual({});
+  });
+});
+
+describe('state kept for this tab wins over a saved preference (M1 T5)', () => {
+  const scope = globalThis as unknown as { sessionStorage?: Storage; localStorage?: Storage };
+  beforeEach(() => {
+    scope.sessionStorage = new MemoryStorage() as unknown as Storage;
+    scope.localStorage = new MemoryStorage() as unknown as Storage;
+  });
+  afterEach(() => {
+    delete scope.sessionStorage;
+    delete scope.localStorage;
+  });
+
+  it('a fresh visit has nothing kept, so the saved default applies', () => {
+    expect(hasStoredTableState('sct-table', 'session')).toBe(false);
+    expect(hasStoredTableState('sct-table')).toBe(false);
+  });
+
+  it('finds the state kept by a previous look at the table', () => {
+    sessionStorage.setItem('table-state-sct-table', JSON.stringify({ salesPersonFilter: 'all' }));
+    expect(hasStoredTableState('sct-table', 'session')).toBe(true);
+    // Session and local storage are separate, as are other tables.
+    expect(hasStoredTableState('sct-table', 'local')).toBe(false);
+    expect(hasStoredTableState('revision-table', 'session')).toBe(false);
+  });
+
+  it('a search kept on its own does not count as table state', () => {
+    writeStoredSearch('sct-table', { searchQuery: '16132', searchType: 'fab_id' });
+    expect(hasStoredTableState('sct-table', 'session')).toBe(false);
+  });
+
+  it('copes with storage being unavailable', () => {
+    delete scope.sessionStorage;
+    expect(hasStoredTableState('sct-table', 'session')).toBe(false);
   });
 });

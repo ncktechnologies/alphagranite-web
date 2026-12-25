@@ -673,6 +673,7 @@ export const CutListTableWithCalculations = ({
                 isLoading={isLoading}
                 groupByDate={true}
                 dateKey="shop_date_schedule"
+                groupCountNoun={['FAB', 'FABs']}
                 tableLayout={{ columnsPinnable: true, columnsMovable: true, columnsVisibility: true, columnsResizable: true, cellBorder: true }}
             >
                 <Card>

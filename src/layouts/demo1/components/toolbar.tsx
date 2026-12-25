@@ -1,4 +1,4 @@
-import { Fragment, ReactNode, useEffect } from 'react';
+import { Fragment, ReactNode } from 'react';
 import { ChevronRight } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
 import { MENU_SIDEBAR } from '@/config/menu.config';
@@ -96,18 +96,7 @@ function ToolbarHeading({ title = '', description }: ToolbarHeadingProps) {
   const item = getCurrentItem(MENU_SIDEBAR);
   const resolvedTitle = (typeof title === 'string' ? title.trim() : title) || item?.title || 'Untitled';
 
-  // Depend on the resulting string, not the (possibly JSX) title, so this doesn't rewrite
-  // document.title on every render and clobber other title updates (e.g. a running timer).
-  const docTitle =
-    typeof resolvedTitle === 'string' ? resolvedTitle.trim() || item?.title || 'Alpha Granite' : 'Alpha Granite';
-
-  useEffect(() => {
-    document.title = `${docTitle} | The Odyssey Tracker`;
-
-    return () => {
-      document.title = 'Alpha Granite';
-    };
-  }, [docTitle]);
+  // The browser tab title is set for every route by `RouteTitle` (see `@/lib/page-title`).
 
   return (
     <div className="flex flex-col justify-center gap-1.5 min-w-0">

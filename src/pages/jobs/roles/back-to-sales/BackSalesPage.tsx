@@ -4,8 +4,16 @@ import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
 import { useGetFabsQuery, Fab } from '@/store/api/job';
 import { useGetEmployeeSalesPersonsQuery } from '@/store/api/employee';
-import { useTableState } from '@/hooks/use-table-state';
-import { useMemo } from 'react';
+import { hasStoredTableState, useTableState } from '@/hooks/use-table-state';
+import { usePreference } from '@/hooks/use-preference';
+import {
+    parseSalesPersonPreference,
+    salesPersonFilterForPreference,
+    salesPersonPreferenceForFilter,
+    SCT_SALES_PERSON_PREFERENCE,
+} from '@/lib/preferences';
+import { useEffect, useMemo, useState } from 'react';
+import { toast } from 'sonner';
 import { format } from 'date-fns';
 import { useNavigate } from 'react-router';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -87,7 +95,7 @@ export function AfterDraftSalesPage() {
 
 
     // Fetch sales persons data for filter dropdown
-    const { data: salesPersonsData } = useGetEmployeeSalesPersonsQuery();
+    const { data: salesPersonsData, isLoading: isSalesPersonsLoading } = useGetEmployeeSalesPersonsQuery();
 
     // Extract sales persons
    const salesPersons = useMemo(() => {
@@ -104,6 +112,10 @@ export function AfterDraftSalesPage() {
         return salesPersons.map((sp: any) => sp.name || String(sp));
     }, [salesPersons]);
 
+    // Filters kept for this tab (Back / refresh) win over the saved default below, so
+    // note whether there are any before the table state is first written.
+    const [hadStoredState] = useState(() => hasStoredTableState('sct-table', 'session'));
+
     // Use independent table state for SCT table
     const tableState = useTableState({
         tableId: 'sct-table',
@@ -113,6 +125,42 @@ export function AfterDraftSalesPage() {
         persistState: true,
         persistIn: 'session',
     });
+
+    // "Set as my default": the salesperson this user wants SCT filtered to when they open it.
+    const salesPersonPreference = usePreference<unknown>(SCT_SALES_PERSON_PREFERENCE, null);
+    const savedSalesPersonFilter = salesPersonFilterForPreference(
+        parseSalesPersonPreference(salesPersonPreference.value),
+        salesPersons,
+    );
+    const { setSalesPersonFilter } = tableState;
+    // On a fresh visit the first request waits until the saved default is known and applied,
+    // so the list isn't loaded once for everyone and again for the default salesperson.
+    const [defaultSettled, setDefaultSettled] = useState(hadStoredState);
+    const defaultKnown =
+        !salesPersonPreference.isLoading && !(salesPersonPreference.isSet && isSalesPersonsLoading);
+
+    useEffect(() => {
+        if (defaultSettled || !defaultKnown) return;
+        if (savedSalesPersonFilter) setSalesPersonFilter(savedSalesPersonFilter);
+        setDefaultSettled(true);
+    }, [defaultSettled, defaultKnown, savedSalesPersonFilter, setSalesPersonFilter]);
+
+    const saveSalesPersonDefault = (filter: string) => {
+        const preference = salesPersonPreferenceForFilter(filter, salesPersons);
+        if (!preference) return;
+        const label = filter === 'no_sales_person' ? 'No Sales Person' : filter;
+        salesPersonPreference
+            .save(preference)
+            .then(() => toast.success(`SCT will open showing ${label}.`))
+            .catch(() => toast.error('Your default could not be saved. Please try again.'));
+    };
+
+    const clearSalesPersonDefault = () => {
+        salesPersonPreference
+            .clear()
+            .then(() => toast.success('SCT will open showing all sales persons.'))
+            .catch(() => toast.error('Your default could not be cleared. Please try again.'));
+    };
 
     // Calculate skip value for pagination
     const skip = tableState.pagination.pageIndex * tableState.pagination.pageSize;
@@ -175,11 +223,15 @@ export function AfterDraftSalesPage() {
         tableState.salesPersonFilter,
         tableState.dateFilter,
         tableState.dateRange,
-        tableState.searchType
+        tableState.searchType,
+        // The filter holds a name; the request needs that person's id from this list.
+        salesPersons,
     ]);
 
     // Fetch data with backend pagination and filtering
-    const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsQuery(queryParams);
+    const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsQuery(queryParams, {
+        skip: !defaultSettled,
+    });
 
     const handleRowClick = (fabId: string) => {
         navigate(`/job/draft-review/${fabId}`);
@@ -188,7 +240,7 @@ export function AfterDraftSalesPage() {
     // Transform Fab data to IJob format
     const jobsData: IJob[] = data?.data?.map(transformFabToJob) || [];
 
-    if (isLoading && !data) {
+    if ((isLoading && !data) || !defaultSettled) {
         return (
             <div className="">
                 <Container>
@@ -244,6 +296,12 @@ export function AfterDraftSalesPage() {
                 showSalesPersonFilter={true}
                 showScheduleFilter={false} // Remove separate schedule filter
                 salesPersons={salesPersons}
+                salesPersonDefault={{
+                    saved: savedSalesPersonFilter,
+                    onSave: saveSalesPersonDefault,
+                    onClear: clearSalesPersonDefault,
+                    isSaving: salesPersonPreference.isSaving,
+                }}
                 visibleColumns={['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'slabsmith_used', 'slabsmith_status', 'sct_notes', 'revenue', 'sales_person_name', 'draft_revision_notes', 'revised']}
                 canAddNote={canAddNote}
                 canToggleOnHold={canToggleOnHold}

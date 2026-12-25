@@ -95,6 +95,26 @@
   background-color: color-mix(in oklab, var(--primary-soft) 70%, var(--background));
 }
 
+/* Date group rows (date-grouped tables show the column headings once, then a row per
+   date): tinted, opaque on locked cells, and unchanged on hover. */
+[data-slot='data-grid-table'] tr[data-group-row='date'] {
+  --group-row-bg: #f6ffe7;
+}
+
+.dark [data-slot='data-grid-table'] tr[data-group-row='date'] {
+  --group-row-bg: var(--primary-soft);
+}
+
+[data-slot='data-grid-table'] tr[data-group-row='month'] {
+  --group-row-bg: var(--muted);
+}
+
+[data-slot='data-grid-table'] tbody tr[data-group-row] > td,
+[data-slot='data-grid-table'] tbody tr[data-group-row]:hover > td,
+[data-slot='data-grid-table'] tbody tr[data-group-row]:not([data-fab-type]):hover > td[data-pinned] {
+  background-color: var(--group-row-bg);
+}
+
 /* Locked (pinned) columns: opaque defaults so scrolled columns don't show through, and a
    divider on the edge of the locked block. Layered so a table's own bg utilities win. */
 @layer base {

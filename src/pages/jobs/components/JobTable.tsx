@@ -32,6 +32,9 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { IJob } from './job';
 import { STAGE_TIMER_STATUS_LABELS, type StageTimerStatus } from './stageTimerStatus';
 import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import type { AllPagesExport } from '@/lib/download-export';
+import { isServerSortable, type SortKeys } from '@/lib/table-export';
 import { placeColumnAfter } from '@/lib/column-order';
 import { useToggleFabOnHoldMutation } from '@/store/api/job';
 import { Switch } from '@/components/ui/switch';
@@ -49,6 +52,7 @@ import { formatNumber } from '@/lib/report-format';
 import { useSessionState } from '@/hooks/use-session-state';
 import { isSameFabType, useFabTypeNames } from '@/hooks/use-fab-type-names';
 import { type DateFilterOption, orderDateFilterOptions } from '@/lib/date-filter-options';
+import { DefaultFilterControl, type DefaultFilterProps } from './DefaultFilterControl';
 
 // Date filter choices; shown with the selected one first, then All Date (orderDateFilterOptions).
 const DATE_FILTER_OPTIONS: DateFilterOption[] = [
@@ -74,6 +78,8 @@ interface JobTableProps {
     showSalesPersonFilter?: boolean;
     salesPersons?: string[] | any[];
     salesPersonFilterLabel?: string;
+    /** Lets the user keep the Sales Person filter as their own default (SCT). */
+    salesPersonDefault?: DefaultFilterProps;
     showInstallerFilter?: boolean;
     installers?: Array<{ id: string | number; name: string }>;
     installerFilter?: string;
@@ -90,6 +96,14 @@ interface JobTableProps {
     useBackendPagination?: boolean;
     totalRecords?: number;
     tableState?: ReturnType<typeof useTableState>;
+    /**
+     * Columns the server sorts over the whole list (column id -> sort name). With it the
+     * page reads the sort from tableState and sends it with the request; other columns
+     * cannot be sorted. Needs tableState and useBackendPagination.
+     */
+    serverSortKeys?: SortKeys;
+    /** Where "Export CSV > All pages" gets every FAB matching the current filters. */
+    exportAll?: AllPagesExport;
     visibleColumns?: string[];
     timerStatusTitle?: string;        // Title of the 'timer_status' column, e.g. "CNC Status"
     enableMultiSelect?: boolean;
@@ -146,6 +160,7 @@ export const JobTable = ({
     showSalesPersonFilter = false,
     salesPersons = [],
     salesPersonFilterLabel = "Sales Person",
+    salesPersonDefault,
     showInstallerFilter = false,
     installers = [],
     installerFilter = "all",
@@ -203,13 +218,19 @@ export const JobTable = ({
     hasMore = false,
     isLoadingMore = false,
 
+    serverSortKeys,
+    exportAll,
 }: JobTableProps) => {
     const [localSelectedRows, setLocalSelectedRows] = useState<string[]>([]);
     const [localPagination, setLocalPagination] = useState<PaginationState>({
         pageIndex: 0,
         pageSize: 25,
     });
-    const [sorting, setSorting] = useState<SortingState>([]);
+    const [localSorting, setLocalSorting] = useState<SortingState>([]);
+    // With serverSortKeys the page owns the sort: the server orders the whole list, not just this page.
+    const serverSorting = useBackendPagination && !!serverSortKeys && !!tableState;
+    const sorting = serverSorting ? tableState!.sorting : localSorting;
+    const setSorting = serverSorting ? tableState!.setSorting : setLocalSorting;
     // Pages that pass no tableState still keep their search when the user navigates away and back.
     const [localSearchQuery, setLocalSearchQuery] = useSessionState(`job-table-search:${path}`, '');
     const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>(`job-table-search-type:${path}`, 'fab_id');
@@ -1626,8 +1647,13 @@ export const JobTable = ({
     ]);
 
     const columns = useMemo(() => {
+        // A column the server cannot sort gets no sort control while the server does the sorting.
+        const sortable = (column: ColumnDef<IJob>): ColumnDef<IJob> =>
+            serverSorting && column.enableSorting !== false && !isServerSortable(column.id, serverSortKeys!)
+                ? { ...column, enableSorting: false }
+                : column;
         // 1. Start with baseColumns filtered by the original logic
-        let result = baseColumns.filter(column => {
+        let result = baseColumns.map(sortable).filter(column => {
             // Always include the actions column
             if (column.id === 'actions') return true;
 
@@ -1715,7 +1741,9 @@ export const JobTable = ({
         optimisticUpdates,
         toggleFabOnHold,
         canViewTemplaterTimer,
-        canViewInstallerTimer
+        canViewInstallerTimer,
+        serverSorting,
+        serverSortKeys,
     ]);
     const table = useReactTable({
         columns,
@@ -1725,12 +1753,17 @@ export const JobTable = ({
             : Math.ceil(filteredData.length / pagination.pageSize),
         state: { pagination, sorting },
         onPaginationChange: setPagination,
-        onSortingChange: setSorting,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            // A new order over the whole list starts again from its first page.
+            if (serverSorting) setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+        },
         getCoreRowModel: getCoreRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
         manualPagination: useBackendPagination,
+        manualSorting: serverSorting,
         enableColumnResizing: true,
         columnResizeMode: 'onEnd',
         meta: {
@@ -1764,6 +1797,7 @@ export const JobTable = ({
             groupByDate
             dateKey="date"
             dateGrouping={dateGrouping}
+            groupCountNoun={['FAB', 'FABs']}
             tableLayout={{
                 columnsPinnable: true,
                 columnsMovable: true,
@@ -1927,6 +1961,9 @@ export const JobTable = ({
                                 </SelectContent>
                             </Select>
                         )}
+                        {showSalesPersonFilter && salesPersonDefault && (
+                            <DefaultFilterControl current={salesPersonFilter} {...salesPersonDefault} />
+                        )}
 
                         {/* Installer filter */}
                         {showInstallerFilter && installers.length > 0 && (
@@ -1997,9 +2034,13 @@ export const JobTable = ({
                         )}
 
                         {/* Export CSV */}
-                        <Button variant="outline" onClick={() => exportTableToCSV(table, "FabId")}>
-                            Export CSV
-                        </Button>
+                        {exportAll ? (
+                            <DataGridExportMenu table={table} filename="FabId" allPages={exportAll} totalRows={totalRecords} />
+                        ) : (
+                            <Button variant="outline" onClick={() => exportTableToCSV(table, "FabId")}>
+                                Export CSV
+                            </Button>
+                        )}
                     </CardToolbar>
                 </CardHeader>
 

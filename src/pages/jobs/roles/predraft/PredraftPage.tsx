@@ -2,7 +2,8 @@ import { Container } from '@/components/common/container';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
-import { useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery, Fab } from '@/store/api/job';
+import { FAB_SORT_KEYS, fabListSort } from '@/lib/fab-list-sort';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useTableState } from '@/hooks/use-table-state';
 import { useMemo } from 'react';
@@ -106,6 +107,8 @@ export function PredraftPage() {
             skip,
             limit: tableState.pagination.pageSize,
             current_stage: 'pre_draft_review',
+            // A sorted column is ordered by the server over the whole list; otherwise the stage's own order.
+            ...fabListSort(tableState.sorting, FAB_SORT_KEYS),
         };
         if (tableState.searchQuery) params.search = tableState.searchQuery;
         if (tableState.searchType) params.type = tableState.searchType;
@@ -136,10 +139,16 @@ export function PredraftPage() {
         tableState.dateFilter,
         tableState.dateRange,
         tableState.searchType,
+        tableState.sorting,
         salesPersons
     ]);
 
     const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsQuery(queryParams);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => ({ path: '/fabs', params: fabListRequestParams(queryParams), extra: { list: 'pre_draft' } }),
+        [queryParams],
+    );
 
     const handleRowClick = (fabId: string) => {
         navigate(`/job/predraft/${fabId}`);
@@ -200,7 +209,8 @@ export function PredraftPage() {
                 visibleColumns={['template_needed', 'template_received', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'pre_draft_notes', 'review_completed']}
                 canAddNote={canAddNote}
                 canToggleOnHold={canToggleOnHold}
-            
+                serverSortKeys={FAB_SORT_KEYS}
+                exportAll={exportAll}
             />
         </Container>
     );

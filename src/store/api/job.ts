@@ -374,6 +374,10 @@ export interface JobListParams {
     is_invoiced?: boolean;
     include_notes?: boolean; // Add this parameter to include notes in the response
     sales_person_id?: number;
+    account_name?: string;
+    /** Sort every matching job by this column (with sort_dir), not just the page. */
+    sort_by?: string;
+    sort_dir?: 'asc' | 'desc';
 }
 
 export interface ToggleInvoiceRequest {
@@ -434,7 +438,7 @@ export interface FabListParams {
     current_stage?: string;
     next_stage?: string;
     search?: string;
-    type?: 'fab_id' | 'job_number' | 'job_name'; // Add search type parameter
+    type?: 'fab_id' | 'job_number' | 'job_name' | 'account_name'; // which field `search` applies to
     schedule_start_date?: string;
     schedule_due_date?: string;
     date_filter?: string; // Add date filter for backend filtering
@@ -458,7 +462,12 @@ export interface FabListParams {
     revisor_id?: number;
     cnc_operator_id?: number;
     slabsmith_operator_id?: number;
-    sort_by?: 'fab_id_desc' | 'job_number_desc';
+    /** Scheduled install (end date of the latest install schedule) on or after / on or before, YYYY-MM-DD. */
+    install_date_start?: string;
+    install_date_end?: string;
+    /** A sortable column (with sort_dir) or one of the fixed orders: fab_id_desc, job_number_desc, on_hold_first, on_hold_last. */
+    sort_by?: string;
+    sort_dir?: 'asc' | 'desc';
 }
 
 /** Forward whichever person filters are set; 0 is a real value (unassigned). */
@@ -939,6 +948,81 @@ export interface AdminDashboardResponse {
 // shows the full list immediately, but still refetch whenever a list is shown again.
 const searchableListOptions = { keepUnusedDataFor: 120, forceRefetch: () => true };
 
+// The query params of the list requests, shared with the "All pages" CSV export so the
+// file is built from exactly the filters and sort the table was loaded with.
+export function jobListRequestParams(queryParams: JobListParams): Record<string, unknown> {
+    return {
+        skip: queryParams.skip || 0,
+        limit: queryParams.limit || 100,
+        ...(queryParams.account_id !== undefined && { account_id: queryParams.account_id }),
+        ...(queryParams.account_name !== undefined && { account_name: queryParams.account_name }),
+        ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
+        ...(queryParams.priority && { priority: queryParams.priority }),
+        ...(queryParams.search && { search: queryParams.search }),
+        ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
+        ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
+        ...(queryParams.need_to_invoice !== undefined && { need_to_invoice: queryParams.need_to_invoice }),
+        ...(queryParams.is_invoiced !== undefined && { is_invoiced: queryParams.is_invoiced }),
+        ...(queryParams.include_notes !== undefined && { include_notes: queryParams.include_notes }),
+        ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
+        ...(queryParams.sort_by && { sort_by: queryParams.sort_by }),
+        ...(queryParams.sort_by && queryParams.sort_dir && { sort_dir: queryParams.sort_dir }),
+    };
+}
+
+export function fabListRequestParams(queryParams: FabListParams): Record<string, unknown> {
+    return {
+        skip: queryParams.skip || 0,
+        limit: queryParams.limit || 100,
+        // Existing filters
+        ...(queryParams.job_id !== undefined && { job_id: queryParams.job_id }),
+        ...(queryParams.fab_type && { fab_type: queryParams.fab_type }),
+
+        ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
+        ...(queryParams.templater_id !== undefined && { templater_id: queryParams.templater_id }),
+        ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
+        ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
+        ...(queryParams.install_status && { install_status: queryParams.install_status }),
+        ...(queryParams.installer_id !== undefined && { installer_id: queryParams.installer_id }),
+        ...(queryParams.install_date_start && { install_date_start: queryParams.install_date_start }),
+        ...(queryParams.install_date_end && { install_date_end: queryParams.install_date_end }),
+        // New stage filter
+        ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
+        // Search filter
+        ...(queryParams.search && { search: queryParams.search }),
+        ...(queryParams.plan_view && { plan_view: queryParams.plan_view }),
+        // Search type filter (fab_id, job_number, job_name)
+
+        // Schedule date filters
+        ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
+        ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
+        ...(queryParams.schedule_status && { schedule_status: queryParams.schedule_status }),
+        // Date filter (predefined periods)
+        ...(queryParams.date_filter && { date_filter: queryParams.date_filter }),
+        // Shop date range filters
+        ...(queryParams.shop_date_start && { shop_date_start: queryParams.shop_date_start }),
+        ...(queryParams.shop_date_end && { shop_date_end: queryParams.shop_date_end }),
+        // Template completion date range filters
+        ...(queryParams.template_completed_start && { template_completed_start: queryParams.template_completed_start }),
+        ...(queryParams.template_completed_end && { template_completed_end: queryParams.template_completed_end }),
+        // Predraft completion date range filters
+        ...(queryParams.predraft_completed_start && { predraft_completed_start: queryParams.predraft_completed_start }),
+        ...(queryParams.predraft_completed_end && { predraft_completed_end: queryParams.predraft_completed_end }),
+        // Draft completion date range filters
+        ...(queryParams.draft_completed_start && { draft_completed_start: queryParams.draft_completed_start }),
+        ...(queryParams.draft_completed_end && { draft_completed_end: queryParams.draft_completed_end }),
+        // SCT completion date range filters
+        ...(queryParams.sct_completed_start && { sct_completed_start: queryParams.sct_completed_start }),
+        ...(queryParams.sct_completed_end && { sct_completed_end: queryParams.sct_completed_end }),
+        ...(queryParams.type && { type: queryParams.type }),
+        ...(queryParams.user_level && { user_level: queryParams.user_level }),
+        ...(queryParams.drafter_id !== undefined && { drafter_id: queryParams.drafter_id }),
+        ...(queryParams.sort_by && { sort_by: queryParams.sort_by }),
+        ...(queryParams.sort_by && queryParams.sort_dir && { sort_dir: queryParams.sort_dir }),
+        ...assigneeParams(queryParams),
+    };
+}
+
 export const jobApi = createApi({
     reducerPath: "jobApi",
     baseQuery: axiosBaseQuery({ baseUrl: `${baseUrl}/api/v1` }),
@@ -948,28 +1032,11 @@ export const jobApi = createApi({
         return {
             // Jobs
             getJobs: build.query<Job[], JobListParams | void>({
-                query: (params) => {
-                    const queryParams = params || {};
-                    return {
-                        url: "/jobs",
-                        method: "get",
-                        params: {
-                            skip: queryParams.skip || 0,
-                            limit: queryParams.limit || 100,
-                            ...(queryParams.account_id !== undefined && { account_id: queryParams.account_id }),
-                            ...(queryParams.account_name !== undefined && { account_name: queryParams.account_name }),
-                            ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
-                            ...(queryParams.priority && { priority: queryParams.priority }),
-                            ...(queryParams.search && { search: queryParams.search }),
-                            ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
-                            ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
-                            ...(queryParams.need_to_invoice !== undefined && { need_to_invoice: queryParams.need_to_invoice }),
-                            ...(queryParams.is_invoiced !== undefined && { is_invoiced: queryParams.is_invoiced }),
-                            ...(queryParams.include_notes !== undefined && { include_notes: queryParams.include_notes }),
-                            ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
-                        }
-                    };
-                },
+                query: (params) => ({
+                    url: "/jobs",
+                    method: "get",
+                    params: jobListRequestParams(params || {}),
+                }),
                 transformResponse: (response: any) => response.data || response,
                 providesTags: autoRefreshUnlessLookup(["Job"]),
             }),
@@ -1050,60 +1117,11 @@ export const jobApi = createApi({
             // Fabs with pagination support
             getFabs: build.query<{ data: Fab[]; total: number }, FabListParams | void>({
                 ...searchableListOptions,
-                query: (params) => {
-                    const queryParams = params || {};
-                    return {
-                        url: "/fabs",
-                        method: "get",
-                        params: {
-                            skip: queryParams.skip || 0,
-                            limit: queryParams.limit || 100,
-                            // Existing filters
-                            ...(queryParams.job_id !== undefined && { job_id: queryParams.job_id }),
-                            ...(queryParams.fab_type && { fab_type: queryParams.fab_type }),
-
-                            ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
-                            ...(queryParams.templater_id !== undefined && { templater_id: queryParams.templater_id }),
-                            ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
-                            ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
-                            ...(queryParams.install_status && { install_status: queryParams.install_status }),
-                            ...(queryParams.installer_id !== undefined && { installer_id: queryParams.installer_id }),
-                            // New stage filter
-                            ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
-                            // Search filter
-                            ...(queryParams.search && { search: queryParams.search }),
-                            ...(queryParams.plan_view && { plan_view: queryParams.plan_view }),
-                            // Search type filter (fab_id, job_number, job_name)
-
-                            // Schedule date filters
-                            ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
-                            ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
-                            ...(queryParams.schedule_status && { schedule_status: queryParams.schedule_status }),
-                            // Date filter (predefined periods)
-                            ...(queryParams.date_filter && { date_filter: queryParams.date_filter }),
-                            // Shop date range filters
-                            ...(queryParams.shop_date_start && { shop_date_start: queryParams.shop_date_start }),
-                            ...(queryParams.shop_date_end && { shop_date_end: queryParams.shop_date_end }),
-                            // Template completion date range filters
-                            ...(queryParams.template_completed_start && { template_completed_start: queryParams.template_completed_start }),
-                            ...(queryParams.template_completed_end && { template_completed_end: queryParams.template_completed_end }),
-                            // Predraft completion date range filters
-                            ...(queryParams.predraft_completed_start && { predraft_completed_start: queryParams.predraft_completed_start }),
-                            ...(queryParams.predraft_completed_end && { predraft_completed_end: queryParams.predraft_completed_end }),
-                            // Draft completion date range filters
-                            ...(queryParams.draft_completed_start && { draft_completed_start: queryParams.draft_completed_start }),
-                            ...(queryParams.draft_completed_end && { draft_completed_end: queryParams.draft_completed_end }),
-                            // SCT completion date range filters
-                            ...(queryParams.sct_completed_start && { sct_completed_start: queryParams.sct_completed_start }),
-                            ...(queryParams.sct_completed_end && { sct_completed_end: queryParams.sct_completed_end }),
-                            ...(queryParams.type && { type: queryParams.type }),
-                            ...(queryParams.user_level && { user_level: queryParams.user_level }),
-                            ...(queryParams.drafter_id !== undefined && { drafter_id: queryParams.drafter_id }),
-                            ...(queryParams.sort_by && { sort_by: queryParams.sort_by }),
-                            ...assigneeParams(queryParams),
-                        }
-                    };
-                },
+                query: (params) => ({
+                    url: "/fabs",
+                    method: "get",
+                    params: fabListRequestParams(params || {}),
+                }),
                 transformResponse: (response: any) => {
                     // Handle nested data structure: response.data.data
                     if (response.data) {

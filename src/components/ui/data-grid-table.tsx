@@ -7,8 +7,29 @@ import { Cell, Column, flexRender, Header, HeaderGroup, Row } from '@tanstack/re
 import { cva } from 'class-variance-authority';
 import { cn } from '@/lib/utils';
 import { formatCalendarDate, formatUsDate } from '@/utils/date-utils';
-import { parseISO, isValid, format } from 'date-fns';
+import {
+  type DateGroup,
+  dateGroupLabel,
+  groupCountLabel,
+  groupLabelSpan,
+  groupRowsByDate,
+  groupRowsByMonth,
+  sumColumns,
+} from '@/lib/date-groups';
 import { Inbox } from 'lucide-react';
+
+/** Columns whose total is shown in a date group row. */
+const GROUP_TOTAL_COLUMNS = [
+  'total_sq_ft',
+  'wl_ln_ft',
+  'sl_ln_ft',
+  'edging_ln_ft',
+  'cnc_ln_ft',
+  'milter_ln_ft',
+  'cost_of_stone',
+  'revenue',
+  'gp',
+];
 
 const headerCellSpacingVariants = cva('', {
   variants: {
@@ -82,14 +103,17 @@ function DataGridTableBase({ children }: { children: ReactNode }) {
   );
 }
 
-function DataGridTableHead({ children }: { children: ReactNode }) {
+function DataGridTableHead({ children, sticky }: { children: ReactNode; sticky?: boolean }) {
   const { props } = useDataGrid();
 
   return (
     <thead
+      data-sticky={sticky || undefined}
       className={cn(
         props.tableClassNames?.header,
         props.tableLayout?.headerSticky && props.tableClassNames?.headerSticky,
+        // Date-grouped tables: the one header stays at the top of the scroll area.
+        sticky && 'sticky top-0 z-10 bg-background',
       )}
     >
       {children}
@@ -479,71 +503,20 @@ function DataGridTable<TData extends object>() {
   const showSkeleton = props.loadingMode === 'skeleton' && isLoading && skeletonRowCount > 0;
   const showSpinner = props.loadingMode === 'spinner' && isLoading;
 
-  // Check if grouping is enabled
-  const groupByDate = (props as any).groupByDate;
-  const dateKey = (props as any).dateKey;
-  const dateGrouping = (props as any).dateGrouping || 'date';
+  // Date grouping: one table, one header that stays in view, and a group row per date.
+  const groupByDate = props.groupByDate;
+  const dateKey = props.dateKey as string | undefined;
+  const dateGrouping = props.dateGrouping || 'date';
+  const isGrouped = !!groupByDate && !!dateKey;
 
-  // Group rows by date if enabled
-  const groupedRows = groupByDate && dateKey
-    ? tableRows.reduce<Record<string, Row<TData>[]>>((acc, row) => {
-        const dateValue = (row.original as any)[dateKey];
+  const toDateKey = (row: Row<TData>) => {
+    const dateValue = (row.original as Record<string, unknown>)[dateKey as string];
+    if (!dateValue) return null;
+    return formatCalendarDate(dateValue as string | Date);
+  };
 
-        if (!dateValue) {
-          const noDateKey = 'No Dates';
-          if (!acc[noDateKey]) acc[noDateKey] = [];
-          acc[noDateKey].push(row);
-          return acc;
-        }
-
-        try {
-          const date = formatCalendarDate(dateValue);
-          if (!acc[date]) acc[date] = [];
-          acc[date].push(row);
-        } catch (error) {
-          const invalidDateKey = 'Invalid Dates';
-          if (!acc[invalidDateKey]) acc[invalidDateKey] = [];
-          acc[invalidDateKey].push(row);
-        }
-        return acc;
-      }, {})
-    : null;
-
-  // For month grouping: create Month -> Dates hierarchy
-  const monthGroups = groupByDate && dateKey && dateGrouping === 'month' ? (() => {
-    const groups: Record<string, Record<string, Row<TData>[]>> = {};
-    tableRows.forEach(row => {
-      const dateValue = (row.original as any)[dateKey];
-      if (!dateValue) {
-        if (!groups['No Dates']) groups['No Dates'] = {};
-        if (!groups['No Dates']['No Dates']) groups['No Dates']['No Dates'] = [];
-        groups['No Dates']['No Dates'].push(row);
-        return;
-      }
-      try {
-        const dateStr = formatCalendarDate(dateValue);
-        const parsed = typeof dateStr === 'string' ? parseISO(dateStr) : dateStr;
-        if (isValid(parsed)) {
-          const monthKey = format(parsed, 'MMMM yyyy');
-          if (!groups[monthKey]) groups[monthKey] = {};
-          if (!groups[monthKey][dateStr]) groups[monthKey][dateStr] = [];
-          groups[monthKey][dateStr].push(row);
-        } else {
-          if (!groups['Invalid Dates']) groups['Invalid Dates'] = {};
-          if (!groups['Invalid Dates']['Invalid Dates']) groups['Invalid Dates']['Invalid Dates'] = [];
-          groups['Invalid Dates']['Invalid Dates'].push(row);
-        }
-      } catch {
-        if (!groups['Invalid Dates']) groups['Invalid Dates'] = {};
-        if (!groups['Invalid Dates']['Invalid Dates']) groups['Invalid Dates']['Invalid Dates'] = [];
-        groups['Invalid Dates']['Invalid Dates'].push(row);
-      }
-    });
-    return groups;
-  })() : null;
-
-  const renderTableHead = () => (
-    <DataGridTableHead>
+  const renderTableHead = (sticky = false) => (
+    <DataGridTableHead sticky={sticky}>
       {props.summaryRow && (
         <tr className="border-b bg-muted/50 font-semibold">
           {table.getVisibleLeafColumns().map((column) => (
@@ -623,7 +596,7 @@ function DataGridTable<TData extends object>() {
   }
 
   // If not grouping by date, render normal table
-  if (!groupByDate || !groupedRows) {
+  if (!isGrouped) {
     return (
       <div className="relative">
         <DataGridTableBase>
@@ -638,203 +611,83 @@ function DataGridTable<TData extends object>() {
     );
   }
 
-  // For month grouping, use hierarchical view
-  if (dateGrouping === 'month' && monthGroups) {
-    const columnsToCalculate = ['total_sq_ft', 'wl_ln_ft', 'sl_ln_ft', 'edging_ln_ft', 'cnc_ln_ft', 'milter_ln_ft', 'cost_of_stone', 'revenue', 'gp'];
+  // Grouped by date (or month, then date): the column headings appear once, at the top,
+  // and each date is a group row inside the same table so every column stays lined up.
+  const visibleColumns = table.getVisibleLeafColumns();
+  const labelSpan = groupLabelSpan(
+    visibleColumns.map((column) => column.id),
+    GROUP_TOTAL_COLUMNS,
+  );
+
+  const renderGroupRow = (level: 'month' | 'date', key: string, label: string, rows: Row<TData>[]) => {
+    const totals = sumColumns(rows, GROUP_TOTAL_COLUMNS, (row, columnId) =>
+      (row.original as Record<string, unknown>)[columnId],
+    );
 
     return (
-      <div className="relative space-y-4">
-        {Object.entries(monthGroups).map(([month, dateGroups]) => {
-          // Calculate month totals
-          const allMonthRows = Object.values(dateGroups).flat();
-          const monthTotals: Record<string, number> = {};
-          columnsToCalculate.forEach(colId => {
-            monthTotals[colId] = allMonthRows.reduce((sum, row) => {
-              const val = (row.original as any)[colId];
-              const num = typeof val === 'number' ? val : parseFloat(val);
-              return sum + (isNaN(num) ? 0 : num);
-            }, 0);
-          });
-
-          return (
-            <div key={month} className="space-y-2">
-              {/* Month Header with Total */}
-              <div className="bg-background border border-border rounded-lg px-4 py-2">
-                <table className="w-full table-fixed">
-                  <thead>
-                    <tr>
-                      {table.getHeaderGroups()[0]?.headers.map((header, idx) => {
-                        const isFirst = idx === 0;
-                        const colId = header.column.id;
-                        const showTotal = columnsToCalculate.includes(colId);
-                        return (
-                          <th key={header.id} {...getLockedCellProps(header.column, { width: header.getSize() })} className="px-2 py-1 text-left font-normal data-pinned:bg-background">
-                            {isFirst ? (
-                              <span className="text-[15px] font-semibold text-text whitespace-nowrap">{month}</span>
-                            ) : showTotal ? (
-                              <span className="text-[13px] font-medium text-text">{monthTotals[colId]?.toFixed(2)}</span>
-                            ) : null}
-                          </th>
-                        );
-                      })}
-                    </tr>
-                  </thead>
-                </table>
-              </div>
-
-              {/* Date groups under this month */}
-              <div className="space-y-2 pl-4">
-                {Object.entries(dateGroups).map(([dateStr, rows]) => {
-                  const dateTotals: Record<string, number> = {};
-                  columnsToCalculate.forEach(colId => {
-                    dateTotals[colId] = rows.reduce((sum, row) => {
-                      const val = (row.original as any)[colId];
-                      const num = typeof val === 'number' ? val : parseFloat(val);
-                      return sum + (isNaN(num) ? 0 : num);
-                    }, 0);
-                  });
-
-                  return (
-                    <div key={dateStr} className="border border-border rounded-lg overflow-clip">
-                      {/* Date Header with Total */}
-                      <div className="bg-[#F6FFE7] dark:bg-primary-soft border-b border-border">
-                        <table className="w-full table-fixed">
-                          <thead>
-                            <tr>
-                              {table.getHeaderGroups()[0]?.headers.map((header, idx) => {
-                                const isFirst = idx === 0;
-                                const colId = header.column.id;
-                                const showTotal = columnsToCalculate.includes(colId);
-                                return (
-                                  <th key={header.id} {...getLockedCellProps(header.column, { width: header.getSize() })} className="px-2 py-1 text-left font-normal data-pinned:bg-[#F6FFE7] dark:data-pinned:bg-primary-soft">
-                                    {isFirst ? (
-                                      <span className="text-[14px] font-medium text-text whitespace-nowrap">
-                                        {(() => {
-                                          try {
-                                            const parsed = typeof dateStr === 'string' ? parseISO(dateStr) : dateStr;
-                                            return isValid(parsed) ? formatUsDate(parsed) : dateStr;
-                                          } catch { return dateStr; }
-                                        })()}
-                                      </span>
-                                    ) : showTotal ? (
-                                      <span className="text-[12px] font-medium text-text">{dateTotals[colId]?.toFixed(2)}</span>
-                                    ) : null}
-                                  </th>
-                                );
-                              })}
-                            </tr>
-                          </thead>
-                        </table>
-                      </div>
-
-                      {/* Rows */}
-                      <DataGridTableBase>
-                        {renderTableHead()}
-                        {(props.tableLayout?.stripped || !props.tableLayout?.rowBorder) && <DataGridTableRowSpacer />}
-                        <DataGridTableBody>{renderRows(rows)}</DataGridTableBody>
-                      </DataGridTableBase>
-                    </div>
-                  );
-                })}
-              </div>
-            </div>
-          );
-        })}
-        {showSpinner && <DataGridTableLoader />}
-      </div>
-    );
-  }
-
-  // Regular date grouping view
-  return (
-    <div className="relative space-y-3">
-      {Object.entries(groupedRows).map(([date, rows]) => {
-        // Define specific numeric columns to include in totals calculation
-        const columnsToCalculate = ['total_sq_ft', 'wl_ln_ft', 'sl_ln_ft', 'edging_ln_ft', 'cnc_ln_ft', 'milter_ln_ft', 'cost_of_stone', 'revenue', 'gp'];
-        
-        // Calculate totals only for specified columns
-        const columnTotals: Record<string, number> = {};
-        
-        columnsToCalculate.forEach(columnId => {
-          // Calculate total for this column
-          const total = rows.reduce((sum, row) => {
-            const value = (row.original as any)[columnId];
-            const numValue = typeof value === 'number' ? value : parseFloat(value);
-            return sum + (isNaN(numValue) ? 0 : numValue);
-          }, 0);
-          
-          columnTotals[columnId] = total;
-        });
-
-        return (
-          <div key={date} className="border border-border rounded-lg overflow-clip">
-            <div className="bg-[#F6FFE7] dark:bg-primary-soft border-b border-border">
-              <table className="w-full table-fixed">
-                <thead>
-                  <tr>
-                    {table.getHeaderGroups()[0]?.headers.map((header, index) => {
-                      const isFirstColumn = index === 0;
-                      const columnId = header.column.id;
-                      const shouldShowTotal = columnsToCalculate.includes(columnId);
-
-                      return (
-                        <th
-                          key={header.id}
-                          {...getLockedCellProps(header.column, { width: header.getSize() })}
-                          className="px-2 py-1 text-left font-normal data-pinned:bg-[#F6FFE7] dark:data-pinned:bg-primary-soft"
-                        >
-                          {isFirstColumn ? (
-                            <span className="text-[16px] leading-[15px] text-text whitespace-nowrap">
-                              {(() => {
-                                // Try to format the date as US format if it's a valid date
-                                try {
-                                  const parsedDate = typeof date === 'string' ? parseISO(date) : date;
-                                  if (isValid(parsedDate)) {
-                                    return formatUsDate(parsedDate);
-                                  }
-                                  return date; // fallback to original if not a valid date
-                                } catch {
-                                  return date; // fallback to original if parsing fails
-                                }
-                              })()}
-                            </span>
-                          ) : shouldShowTotal ? (
-                            <span className="text-[14px] leading-[13px] font-medium text-text">
-                              {columnTotals[columnId]?.toFixed(2)}
-                            </span>
-                          ) : null}
-                        </th>
-                      );
-                    })}
-                  </tr>
-                </thead>
-              </table>
-            </div>
-
-            <DataGridTableBase>
-              {renderTableHead()}
-              {(props.tableLayout?.stripped || !props.tableLayout?.rowBorder) && <DataGridTableRowSpacer />}
-              <DataGridTableBody>{renderRows(rows)}</DataGridTableBody>
-            </DataGridTableBase>
+      <tr key={`${level}-${key}`} data-group-row={level}>
+        <td colSpan={labelSpan} className="px-2 py-1.5 border-y border-border">
+          {/* Sticky inside the cell, so the date stays in view when scrolling sideways. */}
+          <div
+            className={cn(
+              'sticky start-2 inline-flex items-baseline gap-2 whitespace-nowrap text-text',
+              level === 'date' && dateGrouping === 'month' && 'ps-4',
+            )}
+          >
+            <span className={cn(level === 'month' ? 'text-[15px] font-semibold' : 'text-[14px] font-medium')}>
+              {label}
+            </span>
+            <span className="text-xs font-normal text-muted-foreground">
+              {groupCountLabel(rows.length, props.groupCountNoun)}
+            </span>
           </div>
-        );
-      })}
+        </td>
+        {visibleColumns.slice(labelSpan).map((column) => (
+          <td
+            key={column.id}
+            {...getLockedCellProps(column)}
+            className={cn(
+              'px-2 py-1.5 border-y border-border text-[13px] font-medium text-text',
+              column.columnDef.meta?.cellClassName,
+            )}
+          >
+            {GROUP_TOTAL_COLUMNS.includes(column.id) ? totals[column.id]?.toFixed(2) : null}
+          </td>
+        ))}
+      </tr>
+    );
+  };
 
-      {Object.keys(groupedRows).length === 0 && (
-        <div className="border border-border rounded-lg ">
-          <DataGridTableBase>
-            <DataGridTableBody>
-              <DataGridTableEmpty />
-            </DataGridTableBody>
-          </DataGridTableBase>
-        </div>
-      )}
+  const renderDateGroup = (group: DateGroup<Row<TData>>, scope = '') => (
+    <Fragment key={`${scope}${group.key}`}>
+      {renderGroupRow('date', `${scope}${group.key}`, dateGroupLabel(group.key, formatUsDate), group.rows)}
+      {renderRows(group.rows)}
+    </Fragment>
+  );
 
+  return (
+    <div className="relative">
+      <DataGridTableBase>
+        {renderTableHead(true)}
+        <DataGridTableBody>
+          {!tableRows.length ? (
+            <DataGridTableEmpty />
+          ) : dateGrouping === 'month' ? (
+            groupRowsByMonth(tableRows, toDateKey).map((month) => (
+              <Fragment key={month.key}>
+                {renderGroupRow('month', month.key, month.key, month.rows)}
+                {month.dates.map((group) => renderDateGroup(group, `${month.key}:`))}
+              </Fragment>
+            ))
+          ) : (
+            groupRowsByDate(tableRows, toDateKey).map((group) => renderDateGroup(group))
+          )}
+        </DataGridTableBody>
+      </DataGridTableBase>
       {showSpinner && <DataGridTableLoader />}
     </div>
   );
 }
-
 
 
 export {

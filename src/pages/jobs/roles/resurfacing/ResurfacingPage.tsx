@@ -2,7 +2,8 @@ import { Container } from '@/components/common/container';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
-import { useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery, Fab } from '@/store/api/job';
+import { FAB_SORT_KEYS, fabListSort } from '@/lib/fab-list-sort';
 import { useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useTableState } from '@/hooks/use-table-state';
 import { useMemo } from 'react';
@@ -106,6 +107,8 @@ export function ResurfacingPage() {
             skip,
             limit: tableState.pagination.pageSize,
             current_stage: 'resurface_scheduling',
+            // A sorted column is ordered by the server over the whole list; otherwise the stage's own order.
+            ...fabListSort(tableState.sorting, FAB_SORT_KEYS),
         };
         if (tableState.searchQuery) {
             params.search = tableState.searchQuery;
@@ -142,10 +145,16 @@ export function ResurfacingPage() {
         tableState.salesPersonFilter,
         tableState.dateFilter,
         tableState.dateRange,
+        tableState.sorting,
         salesPersons,
     ]);
 
     const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsQuery(queryParams);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => ({ path: '/fabs', params: fabListRequestParams(queryParams), extra: { list: 'resurfacing' } }),
+        [queryParams],
+    );
     const jobsData: IJob[] = data?.data?.map(transformFabToJob) || [];
 
     const handleDetails = (id: string) => {
@@ -198,6 +207,8 @@ export function ResurfacingPage() {
                 showDateFilter={false}
                 canAddNote={canAddNote}
                 canToggleOnHold={canToggleOnHold}
+                serverSortKeys={FAB_SORT_KEYS}
+                exportAll={exportAll}
             />
         </Container>
     );
