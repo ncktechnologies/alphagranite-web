@@ -9,6 +9,7 @@ import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { AlertCircle, ChevronDown, MessageSquare, Pencil } from 'lucide-react';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { InstallChecklistForm } from './reviewCheckList';
+import { InstallDateConflictBanner } from './InstallDateConflictBanner';
 import { BackButton } from '@/components/common/BackButton';
 import { stageConfig } from '@/utils/note-utils';
 import { Can } from '@/components/permission';
@@ -201,6 +202,12 @@ export function InstallSchedulingDetailsPage() {
                     </div>
                 </Toolbar>
             </div>
+
+            {/* P2-01: standing message while the saved install date is before shop completion */}
+            <InstallDateConflictBanner
+                fabId={fab.id}
+                shopEstCompletionDate={(fab as { shop_est_completion_date?: string | null }).shop_est_completion_date}
+            />
 
             {/* Original grid layout – unchanged */}
             <div className="grid grid-cols-1 lg:grid-cols-3 gap-6 items-start">

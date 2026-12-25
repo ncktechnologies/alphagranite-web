@@ -31,6 +31,19 @@ export const installBeforeShopCompletion = (
   return installDay < shopDay ? shopDay : null;
 };
 
+/**
+ * Both days when a saved install date is before the shop's est. completion date, else null.
+ * Used for the standing message on the install details page.
+ */
+export const installDateConflict = (
+  installDate: string | Date | null | undefined,
+  shopEstCompletionDate: string | Date | null | undefined,
+): { installDay: string; shopDay: string } | null => {
+  const shopDay = installBeforeShopCompletion(installDate, shopEstCompletionDate);
+  const installDay = calendarDay(installDate);
+  return shopDay && installDay ? { installDay, shopDay } : null;
+};
+
 /** "Dec 30, 2026" for a "YYYY-MM-DD" day. */
 export const formatCalendarDay = (day: string): string => {
   const match = DAY_PATTERN.exec(day);

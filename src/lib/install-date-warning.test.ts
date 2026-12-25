@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { calendarDay, formatCalendarDay, installBeforeShopCompletion } from './install-date-warning';
+import { calendarDay, formatCalendarDay, installBeforeShopCompletion, installDateConflict } from './install-date-warning';
 
 describe('installBeforeShopCompletion (P2-01)', () => {
   it('warns when the install day is before the shop est. completion day', () => {
@@ -34,5 +34,21 @@ describe('calendarDay', () => {
 describe('formatCalendarDay', () => {
   it('formats a day for the warning text', () => {
     expect(formatCalendarDay('2026-12-30')).toBe('Dec 30, 2026');
+  });
+});
+
+describe('installDateConflict (standing message on the install details page)', () => {
+  it('gives both days when the saved install date is before shop completion', () => {
+    expect(installDateConflict('2026-10-26T00:00:00', '2026-10-29')).toEqual({
+      installDay: '2026-10-26',
+      shopDay: '2026-10-29',
+    });
+  });
+
+  it('is null on the same day, when the install is later, or when a date is missing', () => {
+    expect(installDateConflict('2026-10-29T16:00', '2026-10-29T07:00')).toBeNull();
+    expect(installDateConflict('2026-11-02', '2026-10-29')).toBeNull();
+    expect(installDateConflict(null, '2026-10-29')).toBeNull();
+    expect(installDateConflict('2026-10-26', null)).toBeNull();
   });
 });
