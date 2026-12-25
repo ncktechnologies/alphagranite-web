@@ -19,6 +19,7 @@ import { usePermission } from '@/hooks/use-permission';
 import { apiErrorMessage, FabRemovalAction, isRemovedStatus } from '@/lib/fab-removal';
 import { getStageDisplayName } from '@/hooks/use-job-stage';
 import { RemoveFabDialog } from './components/RemoveFabDialog';
+import { FabHoldBanner } from '@/components/common/FabHoldBanner';
 
 // ─── NEW IMPORTS ──────────────────────────────────────────────────────────
 import { useGetWorkstationsQuery } from '@/store/api/workstation';
@@ -290,6 +291,8 @@ export function SalesDetailsPage() {
           </Alert>
         </div>
       )}
+
+      {!isRemoved && <FabHoldBanner holdInfo={fab.hold_info} className="mx-3 sm:mx-4 lg:mx-6 mt-3 w-auto" />}
 
       {/* Main two‑column layout */}
       <div className="flex flex-col lg:flex-row flex-1 min-h-0">

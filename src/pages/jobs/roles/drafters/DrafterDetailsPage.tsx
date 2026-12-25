@@ -341,7 +341,7 @@ export function DrafterDetailsPage() {
         await updateSession('pause', new Date(), 'Pausing session before placing on hold', data?.sqft_drafted, data?.work_percentage_done);
       }
       const currentHoldStatus = fabData?.status_id === 0;
-      await toggleFabOnHold({ fab_id: fabId, on_hold: !currentHoldStatus }).unwrap();
+      await toggleFabOnHold({ fab_id: fabId, on_hold: !currentHoldStatus, reason: data?.note }).unwrap();
       if (data?.note) {
         await createFabNote({ fab_id: fabId, note: data.note, stage: 'drafting' }).unwrap();
       }
