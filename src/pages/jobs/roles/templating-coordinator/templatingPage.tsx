@@ -7,7 +7,9 @@ import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
 import { Tabs, TabsList, TabsTrigger, TabsContent } from '@/components/ui/tabs';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { useGetEmployeesQuery } from '@/store/api/employee';
 import { useTableState } from '@/hooks/use-table-state';
 import { useMemo, useState } from 'react';
@@ -152,6 +154,8 @@ export function TemplatingPage() {
             skip,
             limit: tableState.pagination.pageSize,
             current_stage: 'templating',
+            // A sorted column is ordered by the server over the whole list; otherwise the stage's own order.
+            ...fabListSort(tableState.sorting, FAB_LIST_TABLES.templating.sortKeys),
         };
         if (tableState.searchQuery) params.search = tableState.searchQuery;
         if (tableState.searchType) params.type = tableState.searchType;
@@ -176,9 +180,14 @@ export function TemplatingPage() {
             }
         }
         return params;
-    }, [skip, tableState.pagination.pageSize, tableState.searchQuery, tableState.fabTypeFilter, templaterFilter, tableState.scheduleFilter, tableState.dateFilter, tableState.dateRange, tableState.searchType, templaterIdMap]);
+    }, [skip, tableState.pagination.pageSize, tableState.searchQuery, tableState.fabTypeFilter, templaterFilter, tableState.scheduleFilter, tableState.dateFilter, tableState.dateRange, tableState.searchType, templaterIdMap, tableState.sorting]);
 
     const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsQuery(queryParams);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.templating, fabListRequestParams(queryParams)),
+        [queryParams],
+    );
 
     const handleRowClick = (fabId: string) => {
         const job = data?.data?.find(fab => fab.id.toString() === fabId);
@@ -259,7 +268,9 @@ export function TemplatingPage() {
                         templaters={templaters}
                         templaterFilter={templaterFilter}
                         setTemplaterFilter={setTemplaterFilter}
-                        visibleColumns={['fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'templating_notes', 'templater']}
+                        visibleColumns={FAB_LIST_TABLES.templating.columns}
+                        serverSortKeys={FAB_LIST_TABLES.templating.sortKeys}
+                        exportAll={exportAll}
                         getPath={(job) => {
                             const hasTemplateTechnician = job.templater && job.templater !== '-' && job.templater.trim() !== '';
                             return hasTemplateTechnician ? 'templating-details' : 'templating';
