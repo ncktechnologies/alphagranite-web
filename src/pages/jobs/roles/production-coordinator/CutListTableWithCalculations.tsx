@@ -6,6 +6,7 @@ import {
     ColumnDef,
     getCoreRowModel,
     getSortedRowModel,
+    OnChangeFn,
     PaginationState,
     SortingState,
     useReactTable,
@@ -28,6 +29,9 @@ import { Search, X, CalendarDays } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import type { AllPagesExport } from '@/lib/download-export';
+import { isServerSortable, type SortKeys } from '@/lib/table-export';
 import { Link, useNavigate } from 'react-router';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
@@ -202,6 +206,13 @@ interface CutListTableWithCalculationsProps {
     canAddNote?: boolean;
     canToggleOnHold?: boolean;
     canExport?: boolean;
+    /** The page's sort, when the server sorts the whole list (with onSortingChange and serverSortKeys). */
+    sorting?: SortingState;
+    onSortingChange?: OnChangeFn<SortingState>;
+    /** Column id -> the name the list endpoint sorts it by; other columns have their sort control off. */
+    serverSortKeys?: SortKeys;
+    /** Where "Export CSV > All pages" gets every row matching the filters. */
+    exportAll?: AllPagesExport;
 }
 
 // ── Component ─────────────────────────────────────────────────────────────────
@@ -234,6 +245,10 @@ export const CutListTableWithCalculations = ({
     canAddNote = false,
     canToggleOnHold = false,
     canExport = false,
+    sorting: sortingProp,
+    onSortingChange,
+    serverSortKeys,
+    exportAll,
 }: CutListTableWithCalculationsProps) => {
     const [toggleFabOnHold] = useToggleFabOnHoldMutation();
 
@@ -251,7 +266,9 @@ export const CutListTableWithCalculations = ({
     const [selectedFabId, setSelectedFabId] = useState<string>('');
     const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({});
     const [optimisticUpdates, setOptimisticUpdates] = useState<Record<string, any>>({});
-    const [sorting, setSorting] = useState<SortingState>([]);
+    const [localSorting, setLocalSorting] = useState<SortingState>([]);
+    const sorting = sortingProp ?? localSorting;
+    const setSorting = onSortingChange ?? setLocalSorting;
 
     // ── Effective values — prop wins over local fallback ──────────────────────
     const effectivePagination = pagination || localPagination;
@@ -634,8 +651,16 @@ export const CutListTableWithCalculations = ({
             },
         });
 
+        // Sorting covers the whole list (done by the server), so a column it cannot sort has no sort control.
+        if (serverSortKeys) {
+            return cols.map((column) =>
+                column.enableSorting !== false && !isServerSortable(column.id, serverSortKeys)
+                    ? { ...column, enableSorting: false }
+                    : column,
+            );
+        }
         return cols;
-    }, [path, optimisticUpdates, loadingStates, canAddNote, canToggleOnHold, handleView, handleAddNote, toggleFabOnHold, onToggleSuccess]);
+    }, [path, optimisticUpdates, loadingStates, canAddNote, canToggleOnHold, handleView, handleAddNote, toggleFabOnHold, onToggleSuccess, serverSortKeys]);
 
     // ── Table instance ────────────────────────────────────────────────────────
     // FAB columns start locked on the left so they stay in view when scrolling right;
@@ -811,11 +836,13 @@ export const CutListTableWithCalculations = ({
                         </CardHeading>
 
                         <CardToolbar>
-                            {canExport && (
+                            {canExport && (exportAll ? (
+                                <DataGridExportMenu table={table} filename="CutList" allPages={exportAll} totalRows={totalCount} />
+                            ) : (
                                 <Button variant="outline" onClick={() => exportTableToCSV(table, 'CutList')}>
                                     Export CSV
                                 </Button>
-                            )}
+                            ))}
                         </CardToolbar>
                     </CardHeader>
 
