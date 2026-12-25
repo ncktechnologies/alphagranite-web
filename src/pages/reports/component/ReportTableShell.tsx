@@ -2,7 +2,9 @@
 import { useState, useMemo, ReactNode } from 'react';
 import {
     ColumnDef,
+    ExpandedState,
     getCoreRowModel,
+    getExpandedRowModel,
     getFilteredRowModel,
     getPaginationRowModel,
     getSortedRowModel,
@@ -59,6 +61,12 @@ interface ReportTableShellProps<TData> {
     // Export permission action
     exportPermission?: { action: string; on: string };
     exportFilename?: string;
+    // Export from the server instead (every row that matches the filters, not only the rows loaded here)
+    onExportCsv?: () => void;
+    // Extra buttons next to Export CSV (e.g. Print)
+    toolbarActions?: ReactNode;
+    // Rows open to show the column's meta.expandedContent (call row.toggleExpanded() from a cell)
+    expandableRows?: boolean;
 }
 
 export function ReportTableShell<TData>({
@@ -78,6 +86,9 @@ export function ReportTableShell<TData>({
     onRowSelectionChange,
     exportPermission,
     exportFilename = title.toLowerCase().replace(/\s+/g, '-'),
+    onExportCsv,
+    toolbarActions,
+    expandableRows = false,
 }: ReportTableShellProps<TData>) {
     const [pagination, setPagination] = useState<PaginationState>({
         pageIndex: 0,
@@ -85,6 +96,7 @@ export function ReportTableShell<TData>({
     });
     const [sorting, setSorting] = useState<SortingState>([]);
     const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
+    const [expanded, setExpanded] = useState<ExpandedState>({});
     const [tempDateRange, setTempDateRange] = useState<DateRange | undefined>();
     const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
     const [month, setMonth] = useState(new Date());
@@ -114,6 +126,7 @@ export function ReportTableShell<TData>({
             pagination,
             sorting,
             rowSelection: enableRowSelection ? rowSelection : {},
+            ...(expandableRows ? { expanded } : {}),
         },
         onPaginationChange: setPagination,
         onSortingChange: setSorting,
@@ -127,6 +140,9 @@ export function ReportTableShell<TData>({
         getFilteredRowModel: getFilteredRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
+        ...(expandableRows
+            ? { getRowCanExpand: () => true, onExpandedChange: setExpanded, getExpandedRowModel: getExpandedRowModel() }
+            : {}),
     });
 
     if (isLoading && !filteredData.length) {
@@ -244,9 +260,10 @@ export function ReportTableShell<TData>({
                     </CardHeading>
                     <CardToolbar>
                         {/* <Can action={exportPermission?.action || 'read'} on={exportPermission?.on || 'report'}> */}
+                            {toolbarActions}
                             <Button
                                 variant="outline"
-                                onClick={() => exportTableToCSV(table, exportFilename)}
+                                onClick={() => (onExportCsv ? onExportCsv() : exportTableToCSV(table, exportFilename))}
                             >
                                 Export CSV
                             </Button>
