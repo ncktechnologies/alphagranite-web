@@ -81,6 +81,8 @@ import { OwnerOverviewReport } from '@/pages/reports/OwnerReview';
 import { RedoAnalysisReport } from '@/pages/reports/RedoAnalysis';
 import { InstallerRatesReport } from '@/pages/reports/InstallerRates';
 import { ServiceLevelReport } from '@/pages/reports/ServiceLevel';
+import { TimeInStage } from '@/pages/reports/TimeInStage';
+import { SlaDelays } from '@/pages/reports/SlaDelays';
 import ShopStatusPage from '@/pages/shop/status/StatusPage';
 import { InstallationTemplateReportCard } from '@/pages/reports/InstallationTemplateCard';
 import { ShopProductionSummary } from '@/pages/reports/ShopProductionSummary';
@@ -477,6 +479,8 @@ export function AppRoutingSetup() {
           <Route path="/report/owner-overview" element={<OwnerOverviewReport />} />
           <Route path="/report/redo-analysis" element={<RedoAnalysisReport />} />
           <Route path="/report/service-level" element={<ServiceLevelReport />} />
+          <Route path="/report/time-in-stage" element={<TimeInStage />} />
+          <Route path="/report/sla-delays" element={<SlaDelays />} />
           <Route path='/report/shop-production-summary' element={<ShopProductionSummary />} />
           <Route path='/report/daily-completion' element={<DailyCompletion />} />
           <Route path='/report/report-revision' element={<RevisionReport />} />
