@@ -1,5 +1,6 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { useSessionState } from '@/hooks/use-session-state';
+import { useSavedPageSize } from '@/hooks/use-saved-page-size';
 import { useScrollRestoration } from '@/hooks/use-scroll-restoration';
 import {
   ColumnDef,
@@ -115,10 +116,20 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
   const jobPermissions = usePermission('Manage Jobs');
   const canChangeStatus = jobPermissions.can_create || jobPermissions.can_update;
   // Kept per tab so Back from a job returns to the same search, filters and page.
+  // Read before the pagination below is first written back to the tab's storage.
+  const [paginationKeptForTab] = useState(() => {
+    try {
+      return sessionStorage.getItem('manage-jobs:pagination') !== null;
+    } catch {
+      return false;
+    }
+  });
   const [pagination, setPagination] = useSessionState<PaginationState>('manage-jobs:pagination', {
     pageIndex: 0,
     pageSize: 25,
   });
+  // The page size the user picks is saved to their account, like the other tables.
+  const changePagination = useSavedPageSize('manage-jobs', pagination, setPagination, paginationKeptForTab);
   const [sorting, setSorting] = useSessionState<SortingState>('manage-jobs:sorting', []);
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [searchQuery, setSearchQuery] = useSessionState('manage-jobs:search', '');
@@ -541,7 +552,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
     getRowId: (row: ExtendedJob) => String(row.id),
     state: { pagination, sorting, rowSelection },
     columnResizeMode: 'onChange',
-    onPaginationChange: setPagination,
+    onPaginationChange: changePagination,
     onSortingChange: (updater) => {
       setSorting(updater);
       // A new order over the whole list starts again from its first page.
