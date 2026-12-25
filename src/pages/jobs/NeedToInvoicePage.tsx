@@ -48,7 +48,10 @@ import {
 } from '@/components/ui/dialog';
 import { Textarea } from '@/components/ui/textarea';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
-import { useGetJobsQuery, Job, ToggleInvoiceRequest } from '@/store/api/job';
+import { jobListRequestParams, useGetJobsQuery, Job, ToggleInvoiceRequest } from '@/store/api/job';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { isServerSortable, serverSortParams } from '@/lib/table-export';
+import { JOB_SORT_KEYS } from './components/jobStatus';
 import { toast } from 'sonner';
 import { Can } from '@/components/permission';
 import JobFormSheet from './components/JobFormSheet';
@@ -73,6 +76,14 @@ const formatCurrency = (value: any): string => {
   if (isNaN(num)) return 'N/A';
   return `$${num.toLocaleString(undefined, { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`;
 };
+
+// Sorting covers every matching job (done by the server), so a column it cannot sort has no sort control.
+const serverSortableOnly = <T,>(columns: ColumnDef<T>[]): ColumnDef<T>[] =>
+  columns.map((column) =>
+    column.enableSorting !== false && !isServerSortable(column.id, JOB_SORT_KEYS)
+      ? { ...column, enableSorting: false }
+      : column,
+  );
 
 // Update the ExtendedJob interface to include API fields
 interface ExtendedJob extends Omit<Job, 'project_value'> {
@@ -128,23 +139,38 @@ export const NeedToInvoicePage = () => {
   const [jobForAction, setJobForAction] = useState<ExtendedJob | null>(null);
 
   // API hooks
-  const { data: jobsData, isLoading, refetch } = useGetJobsQuery({
+  // A sorted column is ordered by the server over every matching job, not just the page.
+  const needToInvoiceParams = useMemo(() => ({
     skip: pagination.pageIndex * pagination.pageSize,
     limit: pagination.pageSize,
     ...(searchQuery && { search: searchQuery }),
     ...(selectedStatus !== 'all' && { status_id: parseInt(selectedStatus) }),
     need_to_invoice: true,
     include_notes: true,
-  });
+    ...serverSortParams(sorting, JOB_SORT_KEYS),
+  }), [pagination, searchQuery, selectedStatus, sorting]);
+  const { data: jobsData, isLoading, refetch } = useGetJobsQuery(needToInvoiceParams);
 
-  const { data: invoicedJobsData, isLoading: isInvoicedLoading, refetch: refetchInvoiced } = useGetJobsQuery({
+  const invoicedParams = useMemo(() => ({
     skip: invoicedPagination.pageIndex * invoicedPagination.pageSize,
     limit: invoicedPagination.pageSize,
     ...(invoicedSearchQuery && { search: invoicedSearchQuery }),
     ...(invoicedSelectedStatus !== 'all' && { status_id: parseInt(invoicedSelectedStatus) }),
     is_invoiced: true,
     include_notes: true,
-  });
+    ...serverSortParams(invoicedSorting, JOB_SORT_KEYS),
+  }), [invoicedPagination, invoicedSearchQuery, invoicedSelectedStatus, invoicedSorting]);
+  const { data: invoicedJobsData, isLoading: isInvoicedLoading, refetch: refetchInvoiced } = useGetJobsQuery(invoicedParams);
+
+  // "Export CSV > All pages": the same search, filter and sort as the tab on screen.
+  const exportNeedToInvoice = useMemo(
+    () => ({ path: '/jobs', params: jobListRequestParams(needToInvoiceParams), extra: { list: 'need_to_invoice' } }),
+    [needToInvoiceParams],
+  );
+  const exportInvoiced = useMemo(
+    () => ({ path: '/jobs', params: jobListRequestParams(invoicedParams), extra: { list: 'invoiced' } }),
+    [invoicedParams],
+  );
 
   const [toggleNeedToInvoice] = useToggleNeedToInvoiceMutation();
   const [markJobInvoiced] = useMarkJobInvoicedMutation();
@@ -245,14 +271,14 @@ export const NeedToInvoicePage = () => {
   // Reset pagination on filter change
   useEffect(() => {
     setPagination(prev => ({ ...prev, pageIndex: 0 }));
-  }, [searchQuery, selectedStatus]);
+  }, [searchQuery, selectedStatus, sorting]);
 
   useEffect(() => {
     setInvoicedPagination(prev => ({ ...prev, pageIndex: 0 }));
-  }, [invoicedSearchQuery, invoicedSelectedStatus]);
+  }, [invoicedSearchQuery, invoicedSelectedStatus, invoicedSorting]);
 
   // ─── Common columns with meta.format ──────────────────────────────────────
-  const commonColumns = useMemo<ColumnDef<ExtendedJob>[]>(() => [
+  const commonColumns = useMemo<ColumnDef<ExtendedJob>[]>(() => serverSortableOnly([
     {
       id: 'name',
       accessorFn: (row) => row.name,
@@ -372,7 +398,7 @@ export const NeedToInvoicePage = () => {
         },
       },
     },
-  ], []);
+  ]), []);
 
   // ─── Columns for the "Need to Invoice" table ──────────────────────────────
   const needToInvoiceColumns = useMemo<ColumnDef<ExtendedJob>[]>(() => {
@@ -478,6 +504,7 @@ export const NeedToInvoicePage = () => {
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     manualPagination: true,
+    manualSorting: true,
   });
 
   const invoicedTable = useReactTable({
@@ -496,6 +523,7 @@ export const NeedToInvoicePage = () => {
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     manualPagination: true,
+    manualSorting: true,
   });
 
   return (
@@ -641,6 +669,9 @@ export const NeedToInvoicePage = () => {
                       </Select>
                     </div>
                   </CardHeading>
+                  <CardToolbar>
+                    <DataGridExportMenu table={needToInvoiceTable} filename="need-to-invoice" allPages={exportNeedToInvoice} totalRows={(jobsData as unknown as { total?: number } | undefined)?.total} />
+                  </CardToolbar>
                 </CardHeader>
                 <CardTable>
                   <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-[calc(100vh-200px)] [&>[data-radix-scroll-area-viewport]]:pb-4">
@@ -709,6 +740,9 @@ export const NeedToInvoicePage = () => {
                       </Select>
                     </div>
                   </CardHeading>
+                  <CardToolbar>
+                    <DataGridExportMenu table={invoicedTable} filename="invoiced-jobs" allPages={exportInvoiced} totalRows={(invoicedJobsData as unknown as { total?: number } | undefined)?.total} />
+                  </CardToolbar>
                 </CardHeader>
                 <CardTable>
                   <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-[calc(100vh-200px)] [&>[data-radix-scroll-area-viewport]]:pb-4">

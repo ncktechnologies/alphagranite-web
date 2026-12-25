@@ -27,6 +27,17 @@ export function parsePageSizePreference(value: unknown, sizes: number[] = PAGE_S
 }
 
 /**
+ * The saved page size a table should switch to once it has loaded, or null to stay as
+ * it is: nothing usable is saved, it already shows that size, or a size kept for this
+ * browser tab (Back / refresh) is on screen and wins.
+ */
+export function pageSizeToApply(options: { saved: unknown; current: number; keptForTab: boolean }): number | null {
+  const saved = parsePageSizePreference(options.saved);
+  if (options.keptForTab || saved === null || saved === options.current) return null;
+  return saved;
+}
+
+/**
  * Picks the starting value for a filter or page size: what is kept for this tab wins,
  * then the saved preference, then the built-in default.
  */

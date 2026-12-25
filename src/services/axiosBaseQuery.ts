@@ -192,6 +192,13 @@ instance.interceptors.response.use(
   }
 );
 
+/**
+ * GET a file through the app's HTTP client, so a download started with an expired
+ * session refreshes the token and retries like every other request.
+ */
+export const getFile = (url: string, accept = 'text/csv') =>
+  instance.get<Blob>(url, { responseType: 'blob', headers: { Accept: accept } });
+
 export const axiosBaseQuery =
   ({ baseUrl }: { baseUrl: string } = { baseUrl: "" }): BaseQueryFn<P, unknown, unknown> =>
     async ({ url, method, data, params, skipToast }) => {

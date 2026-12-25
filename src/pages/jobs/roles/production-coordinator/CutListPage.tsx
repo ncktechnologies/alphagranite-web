@@ -1,10 +1,13 @@
 import { useSessionState } from '@/hooks/use-session-state';
-import React, { useState, useMemo } from 'react';
+import React, { useEffect, useState, useMemo } from 'react';
+import type { SortingState } from '@tanstack/react-table';
 import { format } from 'date-fns';
 import { Container } from '@/components/common/container';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { CutListTableWithCalculations } from './CutListTableWithCalculations';
-import { useGetFabsQuery, useGetFabTypesQuery, useCreateFabNoteMutation } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery, useGetFabTypesQuery, useCreateFabNoteMutation } from '@/store/api/job';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api/employee';
 import { DateRange } from 'react-day-picker';
 import { usePermission, useIsSuperAdmin } from '@/hooks/use-permission'; // 👈 import permission hooks
@@ -26,6 +29,8 @@ const CutListPage = () => {
     const [salesPersonFilter, setSalesPersonFilter] = useState('all');
     const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
     const [pagination, setPagination] = useState({ pageIndex: 0, pageSize: 25 });
+    // The server sorts the whole Cut List by the column the user picks.
+    const [sorting, setSorting] = useState<SortingState>([]);
     const [createFabNote] = useCreateFabNoteMutation();
 
     const { data: fabTypesData } = useGetFabTypesQuery();
@@ -67,8 +72,11 @@ const CutListPage = () => {
     const buildQueryParams = useMemo(() => {
         const params: any = {
             current_stage: 'cut_list',
-            page: pagination.pageIndex + 1,
-            per_page: pagination.pageSize,
+            // One page at a time: the list endpoint pages with skip/limit.
+            skip: pagination.pageIndex * pagination.pageSize,
+            limit: pagination.pageSize,
+            // A sorted column is ordered by the server over the whole list; otherwise the stage's own order.
+            ...fabListSort(sorting, FAB_LIST_TABLES.cutList.sortKeys),
         };
         if (searchQuery) {
             params.search = searchQuery;
@@ -88,7 +96,18 @@ const CutListPage = () => {
             params.shop_date_end = format(dateRange.to, 'yyyy-MM-dd');
         }
         return params;
-    }, [searchQuery, searchType, dateFilter, fabTypeFilter, salesPersonFilter, salesPersons, dateRange, pagination]);
+    }, [searchQuery, searchType, dateFilter, fabTypeFilter, salesPersonFilter, salesPersons, dateRange, pagination, sorting]);
+
+    // A new search, filter or sort starts again from the first page.
+    useEffect(() => {
+        setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }));
+    }, [searchQuery, searchType, dateFilter, fabTypeFilter, salesPersonFilter, dateRange, sorting]);
+
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.cutList, fabListRequestParams(buildQueryParams)),
+        [buildQueryParams],
+    );
 
     const { data: fabsData, isLoading: isFabsLoading, refetch } = useGetFabsQuery(buildQueryParams);
 
@@ -177,6 +196,10 @@ const CutListPage = () => {
                     canAddNote={canAddNote}
                     canToggleOnHold={canToggleOnHold}
                     canExport={canExport}
+                    sorting={sorting}
+                    onSortingChange={setSorting}
+                    serverSortKeys={FAB_LIST_TABLES.cutList.sortKeys}
+                    exportAll={exportAll}
                 />
             </Container>
         </>

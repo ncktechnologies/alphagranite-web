@@ -4,7 +4,9 @@ import { useNavigate } from 'react-router';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
 import { Container } from '@/components/common/container';
-import { useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useDrafterFilter } from '@/hooks/use-drafter-filter';
 import { useTableState } from '@/hooks/use-table-state';
@@ -98,6 +100,8 @@ const DrafterPage = () => {
             skip,
             limit: tableState.pagination.pageSize,
             current_stage: 'drafting',
+            // A sorted column is ordered by the server over the whole list; otherwise the stage's own order.
+            ...fabListSort(tableState.sorting, FAB_LIST_TABLES.drafting.sortKeys),
         };
         if (tableState.searchQuery) params.search = tableState.searchQuery;
         if (tableState.searchType) params.type = tableState.searchType;
@@ -134,9 +138,15 @@ const DrafterPage = () => {
         tableState.dateFilter,
         tableState.dateRange,
         salesPersons, // added dependency
+        tableState.sorting,
     ]);
 
     const { data, isFetching, currentData } = useGetFabsQuery(queryParams);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.drafting, fabListRequestParams(queryParams)),
+        [queryParams],
+    );
 
     const [selectedRows, setSelectedRows] = useState<string[]>([]);
     const [showAssignModal, setShowAssignModal] = useState(false);
@@ -209,20 +219,9 @@ const DrafterPage = () => {
                 showAssignDrafterButton
                 onAssignDrafterClick={handleAssignDrafterClick}
                 onReassignDrafterClick={handleReassignDrafterClick}
-                visibleColumns={[
-                    'date',
-                    'fab_type',
-                    'fab_id',
-                    'job_no',
-                    'fab_info',
-                    'total_sq_ft',
-                    'revenue',
-                    // 'gp',
-                    'drafting_notes',
-                    'draft_completed',
-                    'drafter',
-                    
-                ]}
+                visibleColumns={FAB_LIST_TABLES.drafting.columns}
+                serverSortKeys={FAB_LIST_TABLES.drafting.sortKeys}
+                exportAll={exportAll}
                 // 👇 Pass permission props
                 canAddNote={canAddNote}
                 canToggleOnHold={canToggleOnHold}

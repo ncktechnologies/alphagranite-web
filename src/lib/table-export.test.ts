@@ -1,9 +1,11 @@
 import { describe, expect, it } from 'vitest';
 import {
   exportAllParams,
+  errorDetailFromBody,
   exportErrorMessage,
   exportUrl,
   filenameFromDisposition,
+  headerValue,
   isServerSortable,
   rowCountLabel,
   serverSortParams,
@@ -161,5 +163,32 @@ describe('exportErrorMessage', () => {
     expect(exportErrorMessage(401, undefined)).toMatch(/Sign in again/);
     expect(exportErrorMessage(403, undefined)).toMatch(/permission/);
     expect(exportErrorMessage(500, { any: 'thing' })).toMatch(/try again/);
+  });
+});
+
+describe('errorDetailFromBody', () => {
+  it('reads the reason out of an error response', () => {
+    expect(errorDetailFromBody('{"detail":"Unknown list \'nope\'."}')).toBe("Unknown list 'nope'.");
+    expect(errorDetailFromBody('{"message":"Not allowed"}')).toBe('Not allowed');
+  });
+
+  it('gives nothing when the body is not a JSON error', () => {
+    expect(errorDetailFromBody('<html>Bad gateway</html>')).toBeUndefined();
+    expect(errorDetailFromBody('')).toBeUndefined();
+    expect(errorDetailFromBody('null')).toBeUndefined();
+  });
+});
+
+describe('headerValue', () => {
+  it('finds a response header whatever its case', () => {
+    const headers = { 'x-export-row-count': '1203', 'Content-Disposition': 'attachment; filename="jobs.csv"' };
+    expect(headerValue(headers, 'X-Export-Row-Count')).toBe('1203');
+    expect(headerValue(headers, 'content-disposition')).toBe('attachment; filename="jobs.csv"');
+  });
+
+  it('is null when the header is missing or not text', () => {
+    expect(headerValue({ 'x-export-row-count': 12 }, 'X-Export-Row-Count')).toBe('12');
+    expect(headerValue({}, 'X-Export-Row-Count')).toBeNull();
+    expect(headerValue(undefined, 'X-Export-Row-Count')).toBeNull();
   });
 });

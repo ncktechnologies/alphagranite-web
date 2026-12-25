@@ -2,7 +2,9 @@ import { Container } from '@/components/common/container';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
-import { useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { useGetEmployeeSalesPersonsQuery } from '@/store/api/employee';
 import { hasStoredTableState, useTableState } from '@/hooks/use-table-state';
 import { usePreference } from '@/hooks/use-preference';
@@ -171,6 +173,8 @@ export function AfterDraftSalesPage() {
             skip,
             limit: tableState.pagination.pageSize,
             current_stage: 'sales_ct', // Changed to SCT stage
+            // A sorted column is ordered by the server over the whole list; otherwise the stage's own order.
+            ...fabListSort(tableState.sorting, FAB_LIST_TABLES.sct.sortKeys),
         };
 
         if (tableState.searchQuery) {
@@ -226,12 +230,18 @@ export function AfterDraftSalesPage() {
         tableState.searchType,
         // The filter holds a name; the request needs that person's id from this list.
         salesPersons,
+        tableState.sorting,
     ]);
 
     // Fetch data with backend pagination and filtering
     const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsQuery(queryParams, {
         skip: !defaultSettled,
     });
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.sct, fabListRequestParams(queryParams)),
+        [queryParams],
+    );
 
     const handleRowClick = (fabId: string) => {
         navigate(`/job/draft-review/${fabId}`);
@@ -302,7 +312,9 @@ export function AfterDraftSalesPage() {
                     onClear: clearSalesPersonDefault,
                     isSaving: salesPersonPreference.isSaving,
                 }}
-                visibleColumns={['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'slabsmith_used', 'slabsmith_status', 'sct_notes', 'revenue', 'sales_person_name', 'draft_revision_notes', 'revised']}
+                visibleColumns={FAB_LIST_TABLES.sct.columns}
+                serverSortKeys={FAB_LIST_TABLES.sct.sortKeys}
+                exportAll={exportAll}
                 canAddNote={canAddNote}
                 canToggleOnHold={canToggleOnHold}
 
