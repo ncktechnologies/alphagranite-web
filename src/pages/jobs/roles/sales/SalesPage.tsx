@@ -1,6 +1,7 @@
 import { useEffect, useMemo } from 'react';
 import { useSessionState } from '@/hooks/use-session-state';
-import { VIEW_ALL_FABS_SORT_KEYS, fabListSort } from '@/lib/fab-list-sort';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { format } from 'date-fns';
 import { Link, useLocation } from 'react-router';
 import { Container } from '@/components/common/container';
@@ -115,7 +116,7 @@ export function SalesPage() {
             skip,
             limit: tableState.pagination.pageSize,
             // The server sorts the whole list by the chosen column; newest FABs first otherwise.
-            ...fabListSort(tableState.sorting, VIEW_ALL_FABS_SORT_KEYS, 'fab_id_desc'),
+            ...fabListSort(tableState.sorting, FAB_LIST_TABLES.viewAllFabs.sortKeys, 'fab_id_desc'),
         };
         if (statusFilter === 'archived') params.status_slug = 'archived';
         else if (statusFilter !== 'all') params.status_id = statusFilter === 'active' ? 1 : 0;
@@ -167,7 +168,7 @@ export function SalesPage() {
     const { data, isLoading, error, isError, isFetching, currentData } = useGetFabsQuery(queryParams);
     // "Export CSV > All pages": the same filters and sort as the list on screen.
     const exportAll = useMemo(
-        () => ({ path: '/fabs', params: fabListRequestParams(queryParams), extra: { list: 'view_all_fabs' } }),
+        () => fabListExport(FAB_LIST_TABLES.viewAllFabs, fabListRequestParams(queryParams)),
         [queryParams],
     );
 
@@ -253,13 +254,13 @@ export function SalesPage() {
                     showSalesPersonFilter={true}
                     showScheduleFilter={false}
                     salesPersons={salesPersons}
-                    visibleColumns={['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'no_of_pieces', 'total_sq_ft', 'slabsmith_used', 'percent_complete', 'sct_completed', 'sales_person_name', 'current_stage']}
+                    visibleColumns={FAB_LIST_TABLES.viewAllFabs.columns}
                     // 👇 Pass permission props
                     canAddNote={canAddNote}
                     canToggleOnHold={canToggleOnHold}
                     canExport={canExport}
                     canRemoveFab={canRemoveFab}
-                    serverSortKeys={VIEW_ALL_FABS_SORT_KEYS}
+                    serverSortKeys={FAB_LIST_TABLES.viewAllFabs.sortKeys}
                     exportAll={exportAll}
                 />
             </Container>
