@@ -5,12 +5,14 @@ import { useParams } from 'react-router';
 import { useGetDepartmentByIdQuery } from '@/store/api';
 import { Skeleton } from '@/components/ui/skeleton';
 import { BackButton } from '@/components/common/BackButton';
+import { usePageTitle } from '@/hooks/use-page-title';
 
 export function DepartmentDetailsPage() {
     const { id } = useParams<{ id: string }>();
     const { data: department, isLoading, error } = useGetDepartmentByIdQuery(Number(id), {
         skip: !id,
     });
+    usePageTitle({ record: department?.name });
 
     if (isLoading) {
         return (

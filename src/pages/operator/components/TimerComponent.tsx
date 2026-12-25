@@ -3,6 +3,7 @@
 import { useState, useEffect, useRef } from 'react';
 import { CheckCircle2, Pause, Play, Timer } from 'lucide-react';
 import { useTranslation } from '@/hooks/useTranslation';
+import { getCurrentPageTitle } from '@/hooks/use-page-title';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
 
@@ -155,15 +156,16 @@ export function OperatorTimerComponent({
     useEffect(() => {
         if (ticking) {
             if (originalTitle.current === null) originalTitle.current = document.title;
-            const base = originalTitle.current;
+            // The page's own title can change while the clock runs (the job name loads).
+            const base = getCurrentPageTitle() ?? originalTitle.current;
             document.title = `▶ ${time.days > 0 ? `${time.days}d ` : ''}${clock} · ${base}`;
         } else if (originalTitle.current !== null) {
-            document.title = originalTitle.current;
+            document.title = getCurrentPageTitle() ?? originalTitle.current;
             originalTitle.current = null;
         }
     }, [ticking, clock, time.days]);
     useEffect(() => () => {
-        if (originalTitle.current !== null) document.title = originalTitle.current;
+        if (originalTitle.current !== null) document.title = getCurrentPageTitle() ?? originalTitle.current;
     }, []);
 
     const usedHours = displayTime / 3600;
