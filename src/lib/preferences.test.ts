@@ -1,14 +1,15 @@
 import { describe, expect, it } from 'vitest';
 import {
+  SCT_SALES_PERSON_PREFERENCE,
   defaultFilterAction,
   isPreferenceKey,
   pageSizePreferenceKey,
+  pageSizeToApply,
   parsePageSizePreference,
   parseSalesPersonPreference,
   resolveInitialValue,
   salesPersonFilterForPreference,
   salesPersonPreferenceForFilter,
-  SCT_SALES_PERSON_PREFERENCE,
 } from './preferences';
 
 describe('preference keys', () => {
@@ -127,5 +128,22 @@ describe('defaultFilterAction', () => {
 
   it('shows nothing when "All" is showing and nothing is saved', () => {
     expect(defaultFilterAction('all', null)).toBe('none');
+  });
+});
+
+describe('pageSizeToApply', () => {
+  it('switches a freshly opened table to the saved page size', () => {
+    expect(pageSizeToApply({ saved: 50, current: 25, keptForTab: false })).toBe(50);
+    expect(pageSizeToApply({ saved: '100', current: 25, keptForTab: false })).toBe(100);
+  });
+
+  it('leaves the table alone when the size kept for this tab is on screen', () => {
+    expect(pageSizeToApply({ saved: 50, current: 10, keptForTab: true })).toBeNull();
+  });
+
+  it('leaves the table alone when nothing usable is saved or it already matches', () => {
+    expect(pageSizeToApply({ saved: null, current: 25, keptForTab: false })).toBeNull();
+    expect(pageSizeToApply({ saved: 37, current: 25, keptForTab: false })).toBeNull();
+    expect(pageSizeToApply({ saved: 25, current: 25, keptForTab: false })).toBeNull();
   });
 });
