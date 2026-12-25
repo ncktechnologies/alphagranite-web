@@ -51,3 +51,25 @@ export function fabListSort(
   if (requested.sort_by) return requested;
   return defaultSortBy ? { sort_by: defaultSortBy } : {};
 }
+
+/** Job Status columns the server sorts over the whole list. */
+export const JOB_STATUS_SORT_KEYS: SortKeys = {
+  fab_type: 'fab_type',
+  fab_id: 'fab_id',
+  job_no: 'job_no',
+  sales_person_name: 'sales_person_name',
+  pieces: 'no_of_pieces',
+  total_sq_ft: 'total_sq_ft',
+  revenue: 'revenue',
+  cost_of_stone: 'cost_of_stone',
+  been_revised: 'revised',
+  shop_date: 'shop_date_schedule',
+  shop_completion_date: 'shop_est_completion_date',
+  install_date: 'install_end_date',
+};
+
+/** What a Job Status stage column shows: "Not Needed", the completion date, or a dash while open. */
+export function stageCellText(needed: boolean, date: string | null | undefined, formatDate: (date: string) => string): string {
+  if (!needed) return 'Not Needed';
+  return date ? formatDate(date) : '\u2014';
+}

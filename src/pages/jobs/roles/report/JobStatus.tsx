@@ -29,13 +29,15 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Search, CalendarDays, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { JOB_STATUS_SORT_KEYS, fabListSort, stageCellText } from '@/lib/fab-list-sort';
+import { isServerSortable } from '@/lib/table-export';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DateRange } from 'react-day-picker';
 import { format, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { useGetFabsQuery } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery } from '@/store/api/job';
 import { _includes } from 'zod/v4/core';
 import { useFabTypeNames } from '@/hooks/use-fab-type-names';
 import { useGetEmployeeSalesPersonsQuery } from '@/store/api/employee';
@@ -108,6 +110,8 @@ const YesNoBadge: React.FC<{ value: boolean }> = ({ value }) => (
     </span>
 );
 
+const formatStageDate = (date: string): string => format(new Date(date), 'MM/dd/yyyy');
+
 const formatMoneyOrDash = (value: number | string | null | undefined): string =>
     value === null || value === undefined || value === '' ? '—' : `${Number(value).toFixed(2)}`;
 
@@ -144,14 +148,25 @@ const JobStatusTable: React.FC<JobStatusTableProps> = ({ isLoading: externalLoad
     const queryParams = useMemo(() => ({
         skip: pagination.pageIndex * pagination.pageSize,
         limit: pagination.pageSize,
-        sort_by: 'job_number_desc' as const, // highest job number first, across all pages
+        // The server sorts the whole list by the chosen column; highest job number first otherwise.
+        ...fabListSort(sorting, JOB_STATUS_SORT_KEYS, 'job_number_desc'),
         ...(searchQuery && { search: searchQuery }),
         ...(fabTypeFilter !== 'all' && { fab_type: fabTypeFilter }),
         ...(salesPersonFilter !== 'all' && { sales_person_id: Number(salesPersonFilter) }),
         ...(searchType && { type: searchType }),
-    }), [searchQuery, fabTypeFilter, salesPersonFilter, searchType, pagination.pageIndex, pagination.pageSize]);
+        // The install date range is applied by the server, so it covers every page and the export.
+        ...(dateRange?.from && dateRange?.to && {
+            install_date_start: format(dateRange.from, 'yyyy-MM-dd'),
+            install_date_end: format(dateRange.to, 'yyyy-MM-dd'),
+        }),
+    }), [searchQuery, fabTypeFilter, salesPersonFilter, searchType, pagination.pageIndex, pagination.pageSize, sorting, dateRange]);
 
     const { data: fabsData, isLoading: isApiLoading } = useGetFabsQuery(queryParams);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => ({ path: '/fabs', params: fabListRequestParams(queryParams), extra: { list: 'job_status' } }),
+        [queryParams],
+    );
 
     const fabs = useMemo(() => {
         if (!fabsData) return [];
@@ -345,28 +360,28 @@ const JobStatusTable: React.FC<JobStatusTableProps> = ({ isLoading: externalLoad
             header: ({ column }) => <DataGridColumnHeader title="TEMPLATE" column={column} />,
             cell: ({ row }) => <StageCell needed={row.original.template_needed} date={row.original.template_date} />,
             size: 110,
-            meta: { format: (_value: any, row: JobStatusRow) => row.template_date ? row.template_date : (row.template_needed ? 'Needed' : '—') },
+            meta: { format: (_value: any, row: JobStatusRow) => stageCellText(row.template_needed, row.template_date, formatStageDate) },
         },
         {
             id: 'pre_draft_review',
             header: ({ column }) => <DataGridColumnHeader title="PRE-DRAFT REVIEW" column={column} />,
             cell: ({ row }) => <StageCell needed={row.original.pre_draft_needed} date={row.original.pre_draft_review_date} />,
             size: 140,
-            meta: { format: (_value: any, row: JobStatusRow) => row.pre_draft_review_date ? row.pre_draft_review_date : (row.pre_draft_needed ? 'Needed' : '—') },
+            meta: { format: (_value: any, row: JobStatusRow) => stageCellText(row.pre_draft_needed, row.pre_draft_review_date, formatStageDate) },
         },
         {
             id: 'draft',
             header: ({ column }) => <DataGridColumnHeader title="DRAFT" column={column} />,
             cell: ({ row }) => <StageCell needed={row.original.draft_needed} date={row.original.draft_date} />,
             size: 110,
-            meta: { format: (_value: any, row: JobStatusRow) => row.draft_date ? row.draft_date : (row.draft_needed ? 'Needed' : '—') },
+            meta: { format: (_value: any, row: JobStatusRow) => stageCellText(row.draft_needed, row.draft_date, formatStageDate) },
         },
         {
             id: 'sct',
             header: ({ column }) => <DataGridColumnHeader title="SCT" column={column} />,
             cell: ({ row }) => <StageCell needed={row.original.sct_needed} date={row.original.sct_date} />,
             size: 110,
-            meta: { format: (_value: any, row: JobStatusRow) => row.sct_date ? row.sct_date : (row.sct_needed ? 'Needed' : '—') },
+            meta: { format: (_value: any, row: JobStatusRow) => stageCellText(row.sct_needed, row.sct_date, formatStageDate) },
         },
         {
             id: 'been_revised',
@@ -381,14 +396,14 @@ const JobStatusTable: React.FC<JobStatusTableProps> = ({ isLoading: externalLoad
             header: ({ column }) => <DataGridColumnHeader title="SLABSMITH COMPLETED" column={column} />,
             cell: ({ row }) => <StageCell needed={row.original.slabsmith_needed} date={row.original.slabsmith_date} />,
             size: 160,
-            meta: { format: (_value: any, row: JobStatusRow) => row.slabsmith_date ? row.slabsmith_date : (row.slabsmith_needed ? 'Needed' : '—') },
+            meta: { format: (_value: any, row: JobStatusRow) => stageCellText(row.slabsmith_needed, row.slabsmith_date, formatStageDate) },
         },
         {
             id: 'final_programming',
             header: ({ column }) => <DataGridColumnHeader title="FINAL PROGRAMMING" column={column} />,
             cell: ({ row }) => <StageCell needed={row.original.fp_needed} date={row.original.final_programming_date} />,
             size: 150,
-            meta: { format: (_value: any, row: JobStatusRow) => row.final_programming_date ? row.final_programming_date : (row.fp_needed ? 'Needed' : '—') },
+            meta: { format: (_value: any, row: JobStatusRow) => stageCellText(row.fp_needed, row.final_programming_date, formatStageDate) },
         },
         {
             id: 'shop_date',
@@ -477,19 +492,33 @@ const JobStatusTable: React.FC<JobStatusTableProps> = ({ isLoading: externalLoad
     // FAB columns start locked on the left so they stay in view when scrolling right;
     // the column menu locks/unlocks any column.
     const pinning = useColumnPinning('job-status', ['fab_type', 'fab_id', 'job_no']);
+    // Sorting covers every matching FAB (done by the server), so a column it cannot sort has no sort control.
+    const tableColumns = useMemo(
+        () => columns.map((column) =>
+            column.enableSorting !== false && !isServerSortable(column.id, JOB_STATUS_SORT_KEYS)
+                ? { ...column, enableSorting: false }
+                : column,
+        ),
+        [columns],
+    );
     const table = useReactTable({
         data: filteredData,
-        columns,
+        columns: tableColumns,
         pageCount: Math.ceil(totalRecords / pagination.pageSize) || 1,
         state: { sorting, pagination, columnPinning: pinning.columnPinning },
         onColumnPinningChange: pinning.onColumnPinningChange,
-        onSortingChange: setSorting,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            // A new order over the whole list starts again from its first page.
+            setPagination(p => ({ ...p, pageIndex: 0 }));
+        },
         onPaginationChange: setPagination,
         getCoreRowModel: getCoreRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
         manualPagination: true,
+        manualSorting: true,
         meta: {
             getRowAttributes: (row: any) => ({
                 'data-fab-type': row.original.fab_type?.toLowerCase()
@@ -643,13 +672,13 @@ const JobStatusTable: React.FC<JobStatusTableProps> = ({ isLoading: externalLoad
                                         <div className="flex items-center justify-end gap-1.5 border-t border-border p-3">
                                             <Button
                                                 variant="outline" size="sm"
-                                                onClick={() => { setTempDateRange(undefined); setDateRange(undefined); }}
+                                                onClick={() => { setTempDateRange(undefined); setDateRange(undefined); setPagination(p => ({ ...p, pageIndex: 0 })); }}
                                             >
                                                 Reset
                                             </Button>
                                             <Button
                                                 size="sm"
-                                                onClick={() => { setDateRange(tempDateRange); setIsDatePickerOpen(false); }}
+                                                onClick={() => { setDateRange(tempDateRange); setIsDatePickerOpen(false); setPagination(p => ({ ...p, pageIndex: 0 })); }}
                                             >
                                                 Apply
                                             </Button>
@@ -659,7 +688,7 @@ const JobStatusTable: React.FC<JobStatusTableProps> = ({ isLoading: externalLoad
                                 {dateRange && (
                                     <Button
                                         variant="ghost" size="sm" className="h-[34px] px-2 text-muted-foreground"
-                                        onClick={() => { setDateRange(undefined); setTempDateRange(undefined); }}
+                                        onClick={() => { setDateRange(undefined); setTempDateRange(undefined); setPagination(p => ({ ...p, pageIndex: 0 })); }}
                                     >
                                         <X className="h-4 w-4" />
                                     </Button>
@@ -669,13 +698,7 @@ const JobStatusTable: React.FC<JobStatusTableProps> = ({ isLoading: externalLoad
                     </CardHeading>
 
                     <CardToolbar>
-                        <Button
-                            variant="outline"
-                            onClick={() => exportTableToCSV(table, 'job-status')}
-                            disabled={isLoading}
-                        >
-                            Export CSV
-                        </Button>
+                        <DataGridExportMenu table={table} filename="job-status" allPages={exportAll} totalRows={totalRecords} />
                     </CardToolbar>
                 </CardHeader>
 

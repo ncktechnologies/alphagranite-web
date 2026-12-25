@@ -438,7 +438,7 @@ export interface FabListParams {
     current_stage?: string;
     next_stage?: string;
     search?: string;
-    type?: 'fab_id' | 'job_number' | 'job_name'; // Add search type parameter
+    type?: 'fab_id' | 'job_number' | 'job_name' | 'account_name'; // which field `search` applies to
     schedule_start_date?: string;
     schedule_due_date?: string;
     date_filter?: string; // Add date filter for backend filtering
@@ -462,6 +462,9 @@ export interface FabListParams {
     revisor_id?: number;
     cnc_operator_id?: number;
     slabsmith_operator_id?: number;
+    /** Scheduled install (end date of the latest install schedule) on or after / on or before, YYYY-MM-DD. */
+    install_date_start?: string;
+    install_date_end?: string;
     /** A sortable column (with sort_dir) or one of the fixed orders: fab_id_desc, job_number_desc, on_hold_first, on_hold_last. */
     sort_by?: string;
     sort_dir?: 'asc' | 'desc';
@@ -981,6 +984,8 @@ export function fabListRequestParams(queryParams: FabListParams): Record<string,
         ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
         ...(queryParams.install_status && { install_status: queryParams.install_status }),
         ...(queryParams.installer_id !== undefined && { installer_id: queryParams.installer_id }),
+        ...(queryParams.install_date_start && { install_date_start: queryParams.install_date_start }),
+        ...(queryParams.install_date_end && { install_date_end: queryParams.install_date_end }),
         // New stage filter
         ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
         // Search filter
