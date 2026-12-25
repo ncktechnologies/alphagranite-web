@@ -1,10 +1,13 @@
 import { toast } from 'sonner';
 import { toServerPayload } from '@/lib/app-timezone';
+import { getFile } from '@/services/axiosBaseQuery';
 import {
+  errorDetailFromBody,
   exportAllParams,
   exportErrorMessage,
   exportUrl,
   filenameFromDisposition,
+  headerValue,
   rowCountLabel,
   skippedColumnsNote,
   type ExportColumn,
@@ -34,19 +37,23 @@ const saveBlob = (blob: Blob, filename: string) => {
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 };
 
-const errorDetail = async (response: Response): Promise<unknown> => {
-  try {
-    const body = await response.json();
-    return body?.detail ?? body?.message;
-  } catch {
-    return undefined;
-  }
+interface FailedDownload {
+  response?: { status?: number; data?: unknown };
+}
+
+// The error body of a file request arrives as a Blob.
+const errorDetail = async (data: unknown): Promise<unknown> => {
+  if (typeof Blob !== 'undefined' && data instanceof Blob) return errorDetailFromBody(await data.text());
+  if (typeof data === 'string') return errorDetailFromBody(data);
+  return (data as { detail?: unknown; message?: unknown } | undefined)?.detail;
 };
 
 /**
  * "All pages": ask the list endpoint for a CSV of every row matching the current
  * filters and sort, with the columns the table shows, and save it. A toast shows
  * progress, the row count when done, and any column the server could not include.
+ * The request goes through the app's HTTP client, so an expired session is renewed
+ * and the download retried instead of failing.
  */
 export async function downloadAllPagesCsv(
   request: AllPagesExport,
@@ -60,24 +67,21 @@ export async function downloadAllPagesCsv(
   const params = toServerPayload(exportAllParams(request.params, columns, request.extra));
   const toastId = toast.loading('Preparing the export of all pages…');
   try {
-    const token = localStorage.getItem('token') ?? '';
-    const response = await fetch(exportUrl(API_BASE, request.path, params), {
-      headers: { Accept: 'text/csv', ...(token ? { Authorization: `Bearer ${token}` } : {}) },
-    });
-    if (!response.ok) {
-      toast.error(exportErrorMessage(response.status, await errorDetail(response)), { id: toastId });
-      return false;
-    }
-    const rows = rowCountLabel(response.headers.get('X-Export-Row-Count'));
-    if (rows) toast.loading(`Exporting ${rows}…`, { id: toastId });
-    const blob = await response.blob();
-    saveBlob(blob, filenameFromDisposition(response.headers.get('Content-Disposition'), filename));
+    const response = await getFile(exportUrl(API_BASE, request.path, params));
+    const rows = rowCountLabel(headerValue(response.headers, 'X-Export-Row-Count'));
+    saveBlob(response.data, filenameFromDisposition(headerValue(response.headers, 'Content-Disposition'), filename));
     toast.success(rows ? `Exported ${rows}.` : 'Export complete.', { id: toastId });
-    const leftOut = skippedColumnsNote(response.headers.get('X-Export-Skipped-Columns'), columns);
+    const leftOut = skippedColumnsNote(headerValue(response.headers, 'X-Export-Skipped-Columns'), columns);
     if (leftOut) toast.warning(`These columns are not in the file: ${leftOut}.`, { duration: 10000 });
     return true;
-  } catch {
-    toast.error('The export could not be downloaded. Check your connection and try again.', { id: toastId });
+  } catch (error) {
+    const failed = (error as FailedDownload | undefined)?.response;
+    if (failed?.status) {
+      // The server answered: say why (too many rows, no permission, ...).
+      toast.error(exportErrorMessage(failed.status, await errorDetail(failed.data)), { id: toastId });
+    } else {
+      toast.error('The export could not be downloaded. Check your connection and try again.', { id: toastId });
+    }
     return false;
   }
 }
