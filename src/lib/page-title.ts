@@ -132,6 +132,8 @@ export const ROUTE_TITLES: RouteTitleRule[] = [
   { path: '/report/install-performance', page: 'Install Performance' },
   { path: '/report/shop-status', page: 'Shop Status Report' },
   { path: '/report/turnaround-times', page: 'Turnaround Times' },
+  { path: '/report/time-in-stage', page: 'Time in Stage' },
+  { path: '/report/sla-delays', page: 'SLA Delays' },
   { path: '/report/monthly-cut-completion', page: 'Shop Cut Completion - Monthly' },
   { path: '/report/daily-install-completion', page: 'Install Completion' },
   { path: '/report/monthly-install-completion', page: 'Install Completion - Monthly' },
