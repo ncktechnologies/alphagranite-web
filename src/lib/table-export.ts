@@ -31,6 +31,9 @@ export interface ExportColumn {
   header: string;
 }
 
+/** Columns that are controls, not data (row actions, checkboxes): never part of an export. */
+export const UI_ONLY_COLUMN_IDS: ReadonlySet<string> = new Set(['actions', 'select', 'reschedule']);
+
 // Paging belongs to the screen, not to an export of every row.
 const PAGING_PARAMS = new Set(['skip', 'limit', 'page', 'page_size']);
 

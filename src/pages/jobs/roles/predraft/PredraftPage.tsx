@@ -3,7 +3,8 @@ import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
 import { fabListRequestParams, useGetFabsQuery, Fab } from '@/store/api/job';
-import { FAB_SORT_KEYS, fabListSort } from '@/lib/fab-list-sort';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useTableState } from '@/hooks/use-table-state';
 import { useMemo } from 'react';
@@ -108,7 +109,7 @@ export function PredraftPage() {
             limit: tableState.pagination.pageSize,
             current_stage: 'pre_draft_review',
             // A sorted column is ordered by the server over the whole list; otherwise the stage's own order.
-            ...fabListSort(tableState.sorting, FAB_SORT_KEYS),
+            ...fabListSort(tableState.sorting, FAB_LIST_TABLES.preDraft.sortKeys),
         };
         if (tableState.searchQuery) params.search = tableState.searchQuery;
         if (tableState.searchType) params.type = tableState.searchType;
@@ -146,7 +147,7 @@ export function PredraftPage() {
     const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsQuery(queryParams);
     // "Export CSV > All pages": the same search, filters and sort as the list on screen.
     const exportAll = useMemo(
-        () => ({ path: '/fabs', params: fabListRequestParams(queryParams), extra: { list: 'pre_draft' } }),
+        () => fabListExport(FAB_LIST_TABLES.preDraft, fabListRequestParams(queryParams)),
         [queryParams],
     );
 
@@ -206,10 +207,10 @@ export function PredraftPage() {
                 showSalesPersonFilter={true}
                 showScheduleFilter={false}
                 salesPersons={salesPersons}
-                visibleColumns={['template_needed', 'template_received', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'pre_draft_notes', 'review_completed']}
+                visibleColumns={FAB_LIST_TABLES.preDraft.columns}
                 canAddNote={canAddNote}
                 canToggleOnHold={canToggleOnHold}
-                serverSortKeys={FAB_SORT_KEYS}
+                serverSortKeys={FAB_LIST_TABLES.preDraft.sortKeys}
                 exportAll={exportAll}
             />
         </Container>

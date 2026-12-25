@@ -1,5 +1,6 @@
 import { Column, Row, Table } from "@tanstack/react-table";
 import { toast } from "sonner";
+import { UI_ONLY_COLUMN_IDS } from "@/lib/table-export";
 
 type ValueFormatter<T> = (value: any, row: T) => string;
 
@@ -9,7 +10,7 @@ interface ExportOptions<T> {
 }
 
 // UI-only columns that never belong in an export.
-const SKIPPED_COLUMN_IDS = new Set(["actions", "select"]);
+const SKIPPED_COLUMN_IDS = UI_ONLY_COLUMN_IDS;
 
 const defaultFormat = (value: any): string => {
   if (typeof value === "boolean") return value ? "Yes" : "No";
