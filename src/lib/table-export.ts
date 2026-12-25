@@ -102,6 +102,27 @@ export function rowCountLabel(countHeader: string | null | undefined): string | 
   return `${count.toLocaleString('en-US')} ${count === 1 ? 'row' : 'rows'}`;
 }
 
+/** The reason in an error response body ({"detail": ...} or {"message": ...}), if it has one. */
+export function errorDetailFromBody(text: string): unknown {
+  try {
+    const body = JSON.parse(text) as { detail?: unknown; message?: unknown } | null;
+    return body?.detail ?? body?.message ?? undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/** A response header by name, whatever case it arrived in; null when it is not there. */
+export function headerValue(headers: unknown, name: string): string | null {
+  if (!headers || typeof headers !== 'object') return null;
+  const wanted = name.toLowerCase();
+  for (const [key, value] of Object.entries(headers as Record<string, unknown>)) {
+    if (key.toLowerCase() !== wanted) continue;
+    return value === undefined || value === null ? null : String(value);
+  }
+  return null;
+}
+
 /** What to tell the user when the export request fails. */
 export function exportErrorMessage(status: number, detail: unknown): string {
   if (typeof detail === 'string' && detail.trim()) return detail;
