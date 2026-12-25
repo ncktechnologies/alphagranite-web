@@ -54,7 +54,7 @@ import {
   TooltipProvider,
   TooltipTrigger,
 } from '@/components/ui/tooltip';
-import { useGetAllShopPlansQuery, useGetFabTypesQuery, useGetWorkstationsQuery, useGetEmployeesQuery, useGetPlanningSectionsQuery, useGetRolesQuery } from '@/store/api';
+import { useGetAllShopPlansQuery, useGetFabTypesQuery, useGetWorkstationsQuery, useGetWorkstationsByActivityQuery, useGetEmployeesQuery, useGetPlanningSectionsQuery, useGetRolesQuery } from '@/store/api';
 import CreatePlanPage from './createPlanePage';
 import {
   SHOP_DAY_START_HOUR,
@@ -64,6 +64,7 @@ import {
 } from '@/lib/shop-time';
 import { type ShopCalendarPlan, dragBlockReason, splitPlanIntoParts } from '@/lib/shop-schedule';
 import { type DragPreview, useShopCalendarDrag } from './shop-calendar-dnd';
+import { ShopCalendarWorkstationFilter } from './shop-calendar-workstation-filter';
 
 // ─── Constants ───────────────────────────────────────────────────────────────
 const DAY_START_HOUR = SHOP_DAY_START_HOUR;
@@ -420,6 +421,8 @@ const ShopCalendarPage: React.FC = () => {
   const { data: fabTypesData } = useGetFabTypesQuery();
   // Load every workstation and keep the active ones below: the Active switch sets is_active, not status_id.
   const { data: workstationsData } = useGetWorkstationsQuery({ status_id: null, limit: 1000 });
+  // Shop activity headings for the workstation filter ("All CNC" with its machines underneath).
+  const { data: workstationGroupsData } = useGetWorkstationsByActivityQuery();
 
   // ─── Fetch Roles to get "operator" role ID ──────────────────────────────
   const { data: rolesData, isLoading: rolesLoading } = useGetRolesQuery();
@@ -1014,12 +1017,9 @@ const ShopCalendarPage: React.FC = () => {
                 </SelectContent>
               </Select>
 
-              <MultiSelectFilter
-                allLabel="All workstations"
-                unitLabel="workstation"
-                searchPlaceholder="Search workstations…"
-                emptyText="No workstations found."
+              <ShopCalendarWorkstationFilter
                 options={workstations}
+                activityGroups={workstationGroupsData?.groups}
                 selected={filterWorkstation}
                 onChange={setFilterWorkstation}
               />
