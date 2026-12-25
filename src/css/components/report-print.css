@@ -1,0 +1,126 @@
+/*
+ * Printing a report page (Time in Stage, SLA Delays): only the report prints.
+ * The page wraps its content in .report-print-area; menus, the header and the
+ * filter controls stay on screen only; the page prints a line saying which filters were on. Scoped with :has() so no other page changes.
+ */
+@media print {
+  body:has(.report-print-area) * {
+    visibility: hidden;
+  }
+
+  body:has(.report-print-area) .report-print-area,
+  body:has(.report-print-area) .report-print-area * {
+    visibility: visible;
+  }
+
+  body:has(.report-print-area) .report-print-area {
+    position: absolute;
+    inset: 0 auto auto 0;
+    width: 100%;
+    margin: 0;
+    padding: 0;
+    background: #fff;
+    color: #000;
+  }
+
+  /* White paper, whatever the theme on screen. */
+  html:has(.report-print-area),
+  body:has(.report-print-area) {
+    background: #fff !important;
+    color-scheme: light !important;
+  }
+
+  /* The page's own offsets (side menu, header) don't apply on paper. */
+  body:has(.report-print-area) .wrapper,
+  body:has(.report-print-area) main {
+    padding: 0 !important;
+    margin: 0 !important;
+    animation: none !important;
+  }
+
+  /*
+   * Controls are for the screen. Buttons inside the table stay: they are the
+   * column titles and the account / job names.
+   */
+  .report-print-area .report-print-hide,
+  .report-print-area [data-slot='card-header'],
+  .report-print-area button:not(table button),
+  .report-print-area input,
+  .report-print-area [role='combobox'] {
+    display: none !important;
+  }
+
+  /* Dark mode prints as dark text on white paper; the colored stage bars keep their color. */
+  html.dark body:has(.report-print-area) .report-print-area *:not([style*='background-color']):not(svg *) {
+    color: #000 !important;
+    background-color: transparent !important;
+    border-color: #bbb !important;
+  }
+
+  /* Chart lines drawn for the dark surface would print as black. */
+  html.dark .report-print-area .apexcharts-bar-area,
+  html.dark .report-print-area .apexcharts-marker {
+    stroke: #fff !important;
+  }
+
+  html.dark .report-print-area .apexcharts-gridline {
+    stroke: #e5e5e5 !important;
+  }
+
+  .report-print-area [style*='background-color'] {
+    -webkit-print-color-adjust: exact;
+    print-color-adjust: exact;
+  }
+
+  /* Let the table run its full height and width instead of scrolling inside a box. */
+  .report-print-area [data-radix-scroll-area-viewport],
+  .report-print-area [data-slot='scroll-area'],
+  .report-print-area .overflow-x-auto,
+  .report-print-area .overflow-hidden {
+    max-height: none !important;
+    height: auto !important;
+    overflow: visible !important;
+  }
+
+  .report-print-area table {
+    width: 100% !important;
+    min-width: 0 !important;
+    table-layout: auto !important;
+    font-size: 10px;
+  }
+
+  .report-print-area th,
+  .report-print-area td {
+    position: static !important;
+    width: auto !important;
+    min-width: 0 !important;
+    max-width: none !important;
+    white-space: normal !important;
+    padding: 3px 5px !important;
+    background: transparent !important;
+    color: #000 !important;
+  }
+
+  /* Column titles print once: Chrome drops their text when it repeats them on later pages. */
+  .report-print-area thead {
+    display: table-row-group;
+  }
+
+  .report-print-area tr,
+  .report-print-area .break-inside-avoid {
+    break-inside: avoid;
+  }
+
+  .report-print-only {
+    display: block !important;
+  }
+
+  @page {
+    size: landscape;
+    margin: 10mm;
+  }
+}
+
+.report-print-only {
+  display: none;
+}
