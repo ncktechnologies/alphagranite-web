@@ -1,12 +1,11 @@
 import { useEffect } from 'react';
-import { Helmet } from 'react-helmet-async';
 import { useLocation } from 'react-router-dom';
 import { setCurrentPageTitle, usePageTitleOverride } from '@/hooks/use-page-title';
 import { pageTitleForRoute, resolveRouteTitle, type RouteRecordData } from '@/lib/page-title';
 import { useGetFabByIdQuery, useGetJobByIdQuery } from '@/store/api/job';
 
 /**
- * Sets the browser tab title for every route: `<Record> – <Page> | Odyssey`.
+ * Sets the browser tab title (document.title) for every route: `<Record> – <Page> | Odyssey`.
  *
  * On a FAB or job page the record is looked up with the same query the page itself uses,
  * so the tab shows the job name without a second request.
@@ -37,13 +36,12 @@ export function RouteTitle() {
 
   const title = pageTitleForRoute(pathname, data, override);
 
+  // Written straight to the document: react-helmet-async 2 does not update the title
+  // under React 19 (checked in Chrome: the tab kept the title from index.html).
   useEffect(() => {
     setCurrentPageTitle(title);
+    if (title) document.title = title;
   }, [title]);
 
-  return (
-    <Helmet>
-      <title>{title}</title>
-    </Helmet>
-  );
+  return null;
 }
