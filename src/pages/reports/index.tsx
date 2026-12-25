@@ -15,6 +15,9 @@ const REPORTS = [
     { title: 'Redo Analysis', path: '/report/redo-analysis', permissionKey: 'redo_analysis' },
     { title: 'Revision Analysis', path: '/report/report-revision', permissionKey: 'revision_analysis' },
     { title: 'Service Level', path: '/report/service-level', permissionKey: 'service_level' },
+    // Reporting v2: time per FAB (Job side / Shop side) and where SLA delays were
+    { title: 'Time in Stage', path: '/report/time-in-stage', permissionKey: 'time_in_stage' },
+    { title: 'SLA Delays', path: '/report/sla-delays', permissionKey: 'sla_delays' },
     { title: 'Shop Production Summary', path: '/report/shop-production-summary', permissionKey: 'shop_production_summary' },
     { title: 'Stage Status', path: '/report/owner-overview', permissionKey: 'stage_status' },
     { title: 'Install & Template Trends', path: '/report/weekly-trends', permissionKey: 'install_template_trends' },
