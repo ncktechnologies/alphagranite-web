@@ -22,6 +22,7 @@ import { RemoveFabDialog } from './components/RemoveFabDialog';
 import { FabHoldBanner } from '@/components/common/FabHoldBanner';
 import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
 import { FabActivityTab } from './components/FabActivityTab';
+import { FabInformationTab } from './components/FabInformationTab';
 
 // ─── NEW IMPORTS ──────────────────────────────────────────────────────────
 import { useGetWorkstationsQuery } from '@/store/api/workstation';
@@ -37,7 +38,7 @@ const getFabStatusInfo = (statusId: number | undefined, statusSlug?: string | nu
   return { className: 'bg-accent text-foreground', text: 'LOADING' };
 };
 
-const FAB_DETAIL_TABS = ['overview', 'activity'];
+const FAB_DETAIL_TABS = ['overview', 'information', 'activity'];
 
 export function SalesDetailsPage() {
   const { id } = useParams<{ id: string }>();
@@ -330,6 +331,7 @@ export function SalesDetailsPage() {
          <Tabs value={activeTab} onValueChange={openTab}>
           <TabsList variant="line" className="mb-4 w-full overflow-x-auto">
             <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="information">All FAB information</TabsTrigger>
             <TabsTrigger value="activity">Activity</TabsTrigger>
           </TabsList>
 
@@ -458,6 +460,10 @@ export function SalesDetailsPage() {
               </CardContent>
             </Card>
           )}
+          </TabsContent>
+
+          <TabsContent value="information">
+            <FabInformationTab fab={fab} fileSources={fileSources} onFileClick={handleFileClick} />
           </TabsContent>
 
           <TabsContent value="activity">
