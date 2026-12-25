@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Container } from '@/components/common/container';
 import { Card, CardHeader, CardTitle, CardContent, CardHeading } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useGetFabByIdQuery, useRestoreFabMutation } from '@/store/api/job';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -20,6 +20,8 @@ import { apiErrorMessage, FabRemovalAction, isRemovedStatus } from '@/lib/fab-re
 import { getStageDisplayName } from '@/hooks/use-job-stage';
 import { RemoveFabDialog } from './components/RemoveFabDialog';
 import { FabHoldBanner } from '@/components/common/FabHoldBanner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FabActivityTab } from './components/FabActivityTab';
 
 // ─── NEW IMPORTS ──────────────────────────────────────────────────────────
 import { useGetWorkstationsQuery } from '@/store/api/workstation';
@@ -35,11 +37,23 @@ const getFabStatusInfo = (statusId: number | undefined, statusSlug?: string | nu
   return { className: 'bg-accent text-foreground', text: 'LOADING' };
 };
 
+const FAB_DETAIL_TABS = ['overview', 'activity'];
+
 export function SalesDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [activeFile, setActiveFile] = useState<UnifiedFile | null>(null);
   const [removalAction, setRemovalAction] = useState<FabRemovalAction | null>(null);
+  // The open tab lives in the address (?tab=activity) so a link can point straight at it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab') ?? '';
+  const activeTab = FAB_DETAIL_TABS.includes(requestedTab) ? requestedTab : 'overview';
+  const openTab = (tab: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'overview') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next, { replace: true });
+  };
   // Same rule as the API: Write (or Delete) on FAB IDs; super admins always.
   const canRemoveFab = usePermission('FAB IDs').canDelete;
   const [restoreFab, { isLoading: isRestoring }] = useRestoreFabMutation();
@@ -312,7 +326,14 @@ export function SalesDetailsPage() {
         </aside>
 
         {/* Main content */}
-        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5 space-y-4">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5">
+         <Tabs value={activeTab} onValueChange={openTab}>
+          <TabsList variant="line" className="mb-4 w-full overflow-x-auto">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="activity">Activity</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview" className="space-y-4">
           {/* ─── FAB Files Card ─────────────────────────────────────────── */}
           <Card>
             <CardHeader>
@@ -437,6 +458,12 @@ export function SalesDetailsPage() {
               </CardContent>
             </Card>
           )}
+          </TabsContent>
+
+          <TabsContent value="activity">
+            <FabActivityTab fabId={fab.id} />
+          </TabsContent>
+         </Tabs>
         </main>
       </div>
 

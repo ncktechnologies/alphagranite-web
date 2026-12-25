@@ -162,7 +162,8 @@ export const MENU_SIDEBAR: MenuConfig = [
     title: 'Audit Logs',
     icon: ScrollText,
     path: '/audit',
-    superAdminOnly: true,
+    // Super admins, and roles with Read on "Audit Log" in Roles & Permissions.
+    permissionKey: 'audit_log',
   },
 
   {
