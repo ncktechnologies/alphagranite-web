@@ -23,6 +23,7 @@ import {
     useGetShopPlanTimerHistoryQuery as useShopPlanTimerHistory,
 } from '@/store/api/shopCutPlanning';
 import { useDeleteFileMutation, useGetFabByIdQuery } from '@/store/api/job';
+import { useWake } from '@/hooks/use-live-timer';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { OperatorMediaUpload } from './components/OperatorMediaUpload';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
@@ -258,6 +259,9 @@ export function OperatorTaskDetails() {
         );
 
     const [manageTimer] = useShopPlanTimerAction();
+
+    // Back from sleep or the background: ask the server for the timer again (R24).
+    useWake(() => { refetchTimer(); }, !!planId);
 
     useEffect(() => {
         if (timerData) {
