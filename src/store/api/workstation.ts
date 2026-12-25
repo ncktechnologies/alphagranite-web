@@ -1,6 +1,7 @@
 /* eslint-disable @typescript-eslint/no-explicit-any */
 import { axiosBaseQuery } from "@/services/axiosBaseQuery";
 import { createApi } from "@reduxjs/toolkit/query/react";
+import type { WorkstationActivityGroup } from "@/lib/workstation-filter-groups";
 
 // const baseUrl = "https://alpha-granite.xyz-ntrinsic.com";
 const baseUrl = `${(import.meta as any).env?.VITE_ALPHA_GRANITE_BASE_URL || ''}`;
@@ -75,6 +76,12 @@ export interface PlanningSectionUpdate {
   plan_name?: string;
   plan_description?: string;
   status_id?: number;
+}
+
+// GET /workstation/by-activity: workstations under their shop activity, in AG's shop activity order
+export interface WorkstationsByActivityResponse {
+  total: number;
+  groups: WorkstationActivityGroup[];
 }
 
 export interface SuccessResponse<T = any> {
@@ -243,6 +250,19 @@ export const workstationApi = createApi({
         invalidatesTags: ["Workstation"],
       }),
 
+      // Workstations grouped by shop activity (Shop Plan calendar filter). No error toast:
+      // the filter falls back to one plain list when the grouping can't be loaded.
+      getWorkstationsByActivity: build.query<WorkstationsByActivityResponse, { include_inactive?: boolean } | void>({
+        query: (params) => ({
+          url: "/api/v1/workstation/by-activity",
+          method: "get",
+          params: params?.include_inactive ? { include_inactive: true } : undefined,
+          skipToast: true,
+        }),
+        transformResponse: (response: any) => response.data || response,
+        providesTags: ["Workstation"],
+      }),
+
       getWorkStationByPlanningSections: build.query<PlanningSection[], void>({
         query: (id) => ({
           url: `/api/v1/planning-section/${id}/workstations`,
@@ -274,4 +294,5 @@ export const {
   useDeletePlanningSectionMutation,
   useTogglePlanningSectionStatusMutation,
   useGetWorkStationByPlanningSectionsQuery,
+  useGetWorkstationsByActivityQuery,
 } = workstationApi;
