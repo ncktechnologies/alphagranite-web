@@ -57,6 +57,8 @@ const CONVERTED_TABLES: ConvertedTable[] = [
   },
   { name: 'Job Status', serverSet: 'fabs/job_status', source: 'src/pages/jobs/roles/report/JobStatus.tsx' },
   { name: 'Manage Jobs', serverSet: 'jobs', source: 'src/pages/jobs/JobsSection.tsx' },
+  // Both tabs (Need to Invoice, Invoiced) define their columns in the one file.
+  { name: 'Need to Invoice', serverSet: 'jobs', source: 'src/pages/jobs/NeedToInvoicePage.tsx' },
   widget('Pre-draft', 'preDraft'),
   widget('Resurfacing', 'resurfacing'),
   widget('Drafting', 'drafting'),
