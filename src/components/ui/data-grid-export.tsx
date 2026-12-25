@@ -1,0 +1,86 @@
+import { useState } from 'react';
+import { Table } from '@tanstack/react-table';
+import { ChevronDown, Download } from 'lucide-react';
+import { Button } from '@/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/components/ui/dropdown-menu';
+import { downloadAllPagesCsv, type AllPagesExport } from '@/lib/download-export';
+import { exportColumnsOf, exportTableToCSV } from '@/lib/exportToCsv';
+
+interface DataGridExportMenuProps<TData extends object> {
+  table: Table<TData>;
+  /** File name without ".csv". */
+  filename: string;
+  /**
+   * Where "All pages" gets every row matching the current filters and sort. Leave it
+   * out for a table that already holds all of its rows: it then shows a single
+   * Export CSV button that exports them.
+   */
+  allPages?: AllPagesExport;
+  /** How many rows match the filters, shown next to "All pages". */
+  totalRows?: number;
+  label?: string;
+  className?: string;
+}
+
+/** Export CSV for a data grid: "Current page" or "All pages". */
+function DataGridExportMenu<TData extends object>({
+  table,
+  filename,
+  allPages,
+  totalRows,
+  label = 'Export CSV',
+  className,
+}: DataGridExportMenuProps<TData>) {
+  const [isExporting, setIsExporting] = useState(false);
+  // The CSV helpers read rows by column id, whatever the row type is.
+  const rows = table as unknown as Table<Record<string, unknown>>;
+
+  if (!allPages) {
+    return (
+      <Button variant="outline" className={className} onClick={() => exportTableToCSV(rows, filename)}>
+        {label}
+      </Button>
+    );
+  }
+
+  const exportAllPages = async () => {
+    setIsExporting(true);
+    try {
+      await downloadAllPagesCsv(allPages, exportColumnsOf(rows), filename);
+    } finally {
+      setIsExporting(false);
+    }
+  };
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="outline" className={className} disabled={isExporting}>
+          <Download className="size-4" />
+          {isExporting ? 'Exporting…' : label}
+          <ChevronDown className="size-3.5 opacity-60" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="min-w-48">
+        <DropdownMenuItem onSelect={() => exportTableToCSV(rows, filename, { currentPageOnly: true })}>
+          Current page
+        </DropdownMenuItem>
+        <DropdownMenuItem onSelect={exportAllPages}>
+          All pages
+          {typeof totalRows === 'number' && (
+            <span className="ms-auto text-xs text-muted-foreground">
+              {totalRows.toLocaleString('en-US')} {totalRows === 1 ? 'row' : 'rows'}
+            </span>
+          )}
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
+}
+
+export { DataGridExportMenu, type DataGridExportMenuProps };

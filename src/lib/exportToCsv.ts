@@ -41,6 +41,18 @@ const extractHeaderTitle = <T,>(column: Column<T, unknown>, table: Table<T>): st
   return "";
 };
 
+/**
+ * The columns an export carries, in table order: every visible column with a heading,
+ * without the UI-only ones. Used to ask the server for the same columns ("All pages").
+ */
+export function exportColumnsOf<T>(table: Table<T>): { id: string; header: string }[] {
+  return table
+    .getAllLeafColumns()
+    .filter((col) => col.getIsVisible() && !SKIPPED_COLUMN_IDS.has(col.id))
+    .map((col) => ({ id: col.id, header: extractHeaderTitle(col, table) }))
+    .filter((col) => col.header !== "");
+}
+
 // Expandable tables (e.g. shop status plans under a fab) keep children in subRows.
 const flattenRows = <T,>(rows: Row<T>[]): Row<T>[] =>
   rows.flatMap((row) => [row, ...flattenRows(row.subRows ?? [])]);

@@ -49,16 +49,17 @@ import { Checkbox } from '@/components/ui/checkbox';
 import { Label } from '@/components/ui/label';
 import { Textarea } from '@/components/ui/textarea';
 import { Badge } from '@/components/ui/badge';
-import { useGetJobsQuery, useGetJobSalesPersonsQuery, useDeleteJobMutation, Job, useGetAccountsQuery, ToggleInvoiceRequest } from '@/store/api/job';
+import { jobListRequestParams, useGetJobsQuery, useGetJobSalesPersonsQuery, useDeleteJobMutation, Job, useGetAccountsQuery, ToggleInvoiceRequest } from '@/store/api/job';
 import { toast } from 'sonner';
 import { Can } from '@/components/permission';
 import JobFormSheet from './components/JobFormSheet';
 import { JobStatusSelect } from './components/JobStatusSelect';
-import { JOB_STATUS_OPTIONS, jobStatusLabel } from './components/jobStatus';
+import { JOB_SORT_KEYS, JOB_STATUS_LABELS_PARAM, JOB_STATUS_OPTIONS, jobStatusLabel } from './components/jobStatus';
 import { usePermission } from '@/hooks/use-permission';
 import { Link } from 'react-router';
 import { useToggleNeedToInvoiceMutation, useMarkJobInvoicedMutation, useAddJobNotesMutation } from '@/store/api/job';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { isServerSortable, serverSortParams } from '@/lib/table-export';
 import { format } from 'date-fns';
 
 // ─── Helper functions for formatting ──────────────────────────────────────
@@ -149,6 +150,8 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
       skip: pagination.pageIndex * pagination.pageSize,
       limit: pagination.pageSize,
       include_notes: true,
+      // The server sorts every matching job by the chosen column; newest first otherwise.
+      ...serverSortParams(sorting, JOB_SORT_KEYS),
     };
 
     if (searchQuery) {
@@ -173,9 +176,18 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
     }
 
     return params;
-  }, [searchQuery, searchType, selectedStatus, selectedSalesPerson, pagination.pageIndex, pagination.pageSize]);
+  }, [searchQuery, searchType, selectedStatus, selectedSalesPerson, pagination.pageIndex, pagination.pageSize, sorting]);
 
   const { data: jobsData, isLoading, refetch } = useGetJobsQuery(queryParams);
+  // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+  const exportAll = useMemo(
+    () => ({
+      path: '/jobs',
+      params: jobListRequestParams(queryParams),
+      extra: { status_labels: JOB_STATUS_LABELS_PARAM },
+    }),
+    [queryParams],
+  );
   // P1-09: total Project Value of every job matching the filters, across all pages.
   const projectValueTotal = (jobsData as unknown as { totals?: { project_value?: number } } | undefined)
     ?.totals?.project_value;
@@ -512,7 +524,12 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
           },
         },
       ];
-      return baseColumns;
+      // Sorting covers every matching job (done by the server), so a column it cannot sort has no sort control.
+      return baseColumns.map((column) =>
+        column.enableSorting !== false && !isServerSortable(column.id, JOB_SORT_KEYS)
+          ? { ...column, enableSorting: false }
+          : column,
+      );
     },
     [canToggleInvoice, canChangeStatus, handleView, handleEdit, handleOpenNoteDialog, handleOpenConfirm]
   );
@@ -525,7 +542,11 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
     state: { pagination, sorting, rowSelection },
     columnResizeMode: 'onChange',
     onPaginationChange: setPagination,
-    onSortingChange: setSorting,
+    onSortingChange: (updater) => {
+      setSorting(updater);
+      // A new order over the whole list starts again from its first page.
+      setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+    },
     enableRowSelection: true,
     onRowSelectionChange: setRowSelection,
     getCoreRowModel: getCoreRowModel(),
@@ -533,6 +554,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
     getPaginationRowModel: getPaginationRowModel(),
     getSortedRowModel: getSortedRowModel(),
     manualPagination: true,
+    manualSorting: true,
   });
 
   return (
@@ -706,9 +728,12 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
                   </Button>
                 </Can>
                 <Can action="read" on="Manage Jobs">
-                  <Button variant="outline" onClick={() => exportTableToCSV(table, "jobs")}>
-                    Export CSV
-                  </Button>
+                  <DataGridExportMenu
+                    table={table}
+                    filename="jobs"
+                    allPages={exportAll}
+                    totalRows={(jobsData as unknown as { total?: number } | undefined)?.total}
+                  />
                 </Can>
               </CardToolbar>
             </CardHeader>

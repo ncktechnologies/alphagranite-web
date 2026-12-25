@@ -1,6 +1,6 @@
 import { useEffect, useMemo } from 'react';
 import { useSessionState } from '@/hooks/use-session-state';
-import { fabListSortBy } from '@/lib/fab-list-sort';
+import { VIEW_ALL_FABS_SORT_KEYS, fabListSort } from '@/lib/fab-list-sort';
 import { format } from 'date-fns';
 import { Link, useLocation } from 'react-router';
 import { Container } from '@/components/common/container';
@@ -8,7 +8,7 @@ import { Toolbar, ToolbarActions, ToolbarHeading } from '@/layouts/demo1/compone
 import { Button } from '@/components/ui/button';
 import { AlertCircle, Eye, Plus } from 'lucide-react';
 import { IJob } from '../../components/job';
-import { useGetFabsQuery } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery } from '@/store/api/job';
 import { Fab } from '@/store/api/job';
 import { useSelector } from 'react-redux';
 import { RootState } from '@/store';
@@ -49,7 +49,7 @@ const transformFabToJob = (fab: Fab): IJob => {
         templater: fab.technician_name || '-',
         acct_name: fab.account_name || '',
         input_area: fab.input_area || '',
-        no_of_pieces: '',
+        no_of_pieces: fab.no_of_pieces ? `${fab.no_of_pieces}` : '-',
         total_sq_ft: String(fab.total_sqft),
         revenue: '',
         revised: '',
@@ -114,7 +114,8 @@ export function SalesPage() {
         const params: any = {
             skip,
             limit: tableState.pagination.pageSize,
-            sort_by: fabListSortBy(tableState.sorting), // newest FABs first unless sorting by ON HOLD
+            // The server sorts the whole list by the chosen column; newest FABs first otherwise.
+            ...fabListSort(tableState.sorting, VIEW_ALL_FABS_SORT_KEYS, 'fab_id_desc'),
         };
         if (statusFilter === 'archived') params.status_slug = 'archived';
         else if (statusFilter !== 'all') params.status_id = statusFilter === 'active' ? 1 : 0;
@@ -164,6 +165,11 @@ export function SalesPage() {
     ]);
 
     const { data, isLoading, error, isError, isFetching, currentData } = useGetFabsQuery(queryParams);
+    // "Export CSV > All pages": the same filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => ({ path: '/fabs', params: fabListRequestParams(queryParams), extra: { list: 'view_all_fabs' } }),
+        [queryParams],
+    );
 
     if (isNewFabForm) {
         return <NewFabIdForm />;
@@ -253,6 +259,8 @@ export function SalesPage() {
                     canToggleOnHold={canToggleOnHold}
                     canExport={canExport}
                     canRemoveFab={canRemoveFab}
+                    serverSortKeys={VIEW_ALL_FABS_SORT_KEYS}
+                    exportAll={exportAll}
                 />
             </Container>
         </div>
