@@ -55,7 +55,7 @@ const userName = (record: AuditTrail) =>
 
 /** The before/after table and the other facts of one entry, shown when its row is opened. */
 function AuditEntryDetails({ record }: { record: AuditTrail }) {
-  const diffRows = auditDiffRows(record.changes);
+  const diffRows = auditDiffRows(record.changes, record.table || record.resource_type);
   const contextRows = auditContextRows(record.context);
   const isRequest = record.entry_type === 'request';
   const fabId = record.fab_id ?? record.linked_fab?.id;
@@ -288,7 +288,8 @@ export function AuditTrails() {
         id: 'record_id',
         accessorFn: (record) => record.record_id ?? record.manipulated_data?.record_id ?? null,
         header: ({ column }) => <DataGridColumnHeader title="Record" column={column} />,
-        cell: ({ row }) => row.original.record_id ?? row.original.manipulated_data?.record_id ?? '—',
+        // A sign-in has no record: the id saved with it is 0.
+        cell: ({ row }) => row.original.record_id || row.original.manipulated_data?.record_id || '—',
         size: 90,
       },
       {

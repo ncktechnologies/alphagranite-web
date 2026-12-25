@@ -85,7 +85,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 
 /** What changed in one event: a before/after table for people who may see values, otherwise the field names. */
 function ActivityChanges({ event }: { event: FabActivityEvent }) {
-  const rows = auditDiffRows(event.details?.changes);
+  const rows = auditDiffRows(event.details?.changes, event.type === 'hold' ? 'fabs' : undefined);
   if (rows.length > 0) {
     return (
       <div className="mt-2 overflow-x-auto rounded-md border border-border">

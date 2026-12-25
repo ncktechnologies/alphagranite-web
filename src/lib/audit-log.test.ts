@@ -215,6 +215,14 @@ describe('auditDiffRows', () => {
     ]);
   });
 
+  it('names a FAB status instead of showing 1 and 0', () => {
+    expect(auditDiffRows([{ field: 'status_id', old: 1, new: 0 }], 'fabs')).toEqual([
+      { field: 'status_id', label: 'Status', before: 'Active', after: 'On hold' },
+    ]);
+    expect(auditDiffRows([{ field: 'status_id', old: 1, new: 0 }], 'jobs')[0].after).toBe('0');
+    expect(auditDiffRows([{ field: 'status_id', old: 1, new: 0 }])[0].after).toBe('0');
+  });
+
   it('is empty when the entry lists no changes', () => {
     expect(auditDiffRows(null)).toEqual([]);
     expect(auditDiffRows(undefined)).toEqual([]);
