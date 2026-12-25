@@ -5,6 +5,7 @@ import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import { Pause, Play, X } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useLiveTimerSeconds, useWake } from '@/hooks/use-live-timer';
 import {
     useGetTemplaterTimerStateQuery,
     useStartTemplaterTimerMutation,
@@ -64,18 +65,10 @@ export function TemplaterTimerWidget() {
         }
     }, [timerState, job_id]);
 
-    // Local timer tick
-    useEffect(() => {
-        let interval: NodeJS.Timeout;
-        
-        if (isRunning) {
-            interval = setInterval(() => {
-                setElapsedTime(prev => prev + 1);
-            }, 1000);
-        }
-
-        return () => clearInterval(interval);
-    }, [isRunning]);
+    // Shown time: the server's total plus the clock, never counted ticks, so it is
+    // still right after the device has been asleep (R24).
+    const liveElapsed = useLiveTimerSeconds(elapsedTime, isRunning);
+    useWake(() => { refetch(); }, !shouldSkip);
 
     const handleStart = async () => {
         if (!templater_id || !job_id) return;
@@ -161,10 +154,10 @@ export function TemplaterTimerWidget() {
                         {isPaused ? 'Templating paused' : 'Templating'}
                     </span>
                     <span className="text-sm font-semibold tabular-nums">
-                        {Math.floor(elapsedTime / (24 * 3600)) > 0 && (
-                            <span className="me-1 text-xs">{Math.floor(elapsedTime / (24 * 3600))}d</span>
+                        {Math.floor(liveElapsed / (24 * 3600)) > 0 && (
+                            <span className="me-1 text-xs">{Math.floor(liveElapsed / (24 * 3600))}d</span>
                         )}
-                        {formatTime(elapsedTime)}
+                        {formatTime(liveElapsed)}
                     </span>
                 </button>
 

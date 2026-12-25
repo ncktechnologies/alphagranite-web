@@ -1,8 +1,8 @@
-import { useEffect, useState } from 'react';
 import { CheckCircle2, LoaderCircle, Pause, Play } from 'lucide-react';
 import { Button } from '@/components/ui/button';
 import { cn } from '@/lib/utils';
-import { elapsedSecondsAt, formatElapsed, type PlanTimer, type PlanTimerAction, type PlanTimerStatus } from './planTimer';
+import { useLiveTimerSeconds } from '@/hooks/use-live-timer';
+import { formatElapsed, type PlanTimer, type PlanTimerAction, type PlanTimerStatus } from './planTimer';
 
 const STATUS_STYLES: Record<PlanTimerStatus, { label: string; pill: string; dot: string }> = {
     idle: { label: 'Not started', pill: 'bg-muted text-muted-foreground ring-border', dot: 'bg-[#9AA1AD]' },
@@ -11,40 +11,21 @@ const STATUS_STYLES: Record<PlanTimerStatus, { label: string; pill: string; dot:
     stopped: { label: 'Stopped', pill: 'bg-muted text-muted-foreground ring-border', dot: 'bg-text-foreground' },
 };
 
-/** Live elapsed time: the server's snapshot plus the seconds since it arrived while running. */
-function useElapsedSeconds(timer?: PlanTimer) {
-    const base = timer?.elapsed_seconds ?? 0;
-    const running = timer?.status === 'running';
-    const [receivedAt, setReceivedAt] = useState(() => Date.now());
-    const [now, setNow] = useState(() => Date.now());
-
-    useEffect(() => {
-        const t = Date.now();
-        setReceivedAt(t);
-        setNow(t);
-    }, [base, timer?.status]);
-
-    useEffect(() => {
-        if (!running) return;
-        const id = setInterval(() => setNow(Date.now()), 1000);
-        return () => clearInterval(id);
-    }, [running]);
-
-    return elapsedSecondsAt(timer, receivedAt, now);
-}
-
 interface PlanTimerControlProps {
     timer?: PlanTimer;
+    /** This device's clock (ms) when `timer` arrived from the server, e.g. the query's fulfilledTimeStamp. */
+    receivedAt?: number;
     canControl: boolean;
     busy?: boolean;
     disabledReason?: string;
     onAction: (action: PlanTimerAction) => void;
 }
 
-export function PlanTimerControl({ timer, canControl, busy = false, disabledReason, onAction }: PlanTimerControlProps) {
+export function PlanTimerControl({ timer, receivedAt, canControl, busy = false, disabledReason, onAction }: PlanTimerControlProps) {
     const status: PlanTimerStatus = timer?.status ?? 'idle';
     const styles = STATUS_STYLES[status];
-    const elapsed = useElapsedSeconds(timer);
+    // The server's elapsed seconds plus the clock time since they arrived (R24).
+    const elapsed = useLiveTimerSeconds(timer?.elapsed_seconds ?? 0, status === 'running', { receivedAtMs: receivedAt });
     const disabled = busy || !!disabledReason;
     const buttonClass = 'h-7 px-2.5 gap-1 text-xs rounded-md';
 

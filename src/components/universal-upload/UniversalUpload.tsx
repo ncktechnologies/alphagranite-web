@@ -1,5 +1,6 @@
 import { useState, useCallback, useEffect } from 'react';
-import { useDropzone } from 'react-dropzone';
+import { useDropzone, type FileRejection } from 'react-dropzone';
+import { MAX_UPLOAD_BATCH_BYTES, MAX_UPLOAD_BATCH_MB, MAX_UPLOAD_SIZE_MB, formatFileSize as formatUploadSize } from '@/lib/upload-limits';
 import { Button } from '@/components/ui/button';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { Progress } from '@/components/ui/progress';
@@ -76,7 +77,7 @@ export function UniversalUpload({
       'model/gltf+json': ['.gltf'],
       'model/gltf-binary': ['.glb'],
   },
-  maxSizeMB = 50,
+  maxSizeMB = MAX_UPLOAD_SIZE_MB,
   multiple = true,
   showStageSelect = true,
   showFileTypeSelect = true,
@@ -125,8 +126,20 @@ export function UniversalUpload({
     setFiles(prev => [...prev, ...filesWithPreview]);
   }, []);
 
+  // Say why a file was left out; a file over the limit used to vanish without a word.
+  const onDropRejected = useCallback((rejections: FileRejection[]) => {
+    rejections.forEach(({ file, errors }) => {
+      if (errors.some((e) => e.code === 'file-too-large')) {
+        toast.error(t('UPLOAD.FILE_TOO_LARGE', { name: file.name, size: formatUploadSize(file.size), maxSizeMB }));
+      } else {
+        toast.error(t('UPLOAD.FILE_NOT_ACCEPTED', { name: file.name }));
+      }
+    });
+  }, [t, maxSizeMB]);
+
   const { getRootProps, getInputProps, isDragActive } = useDropzone({
     onDrop,
+    onDropRejected,
     accept,
     maxSize: maxSizeMB * 1024 * 1024,
     multiple,
@@ -175,6 +188,13 @@ export function UniversalUpload({
     }
     if (showFileTypeSelect && !selectedFileDesign) {
       toast.error(t('VALIDATION.FILE_TYPE_REQUIRED'));
+      return;
+    }
+
+    // Everything chosen travels in one request, which the server caps as a whole.
+    const batchTotal = files.reduce((sum, file) => sum + file.size, 0);
+    if (batchTotal > MAX_UPLOAD_BATCH_BYTES) {
+      toast.error(t('UPLOAD.BATCH_TOO_LARGE', { total: formatUploadSize(batchTotal), maxBatchMB: MAX_UPLOAD_BATCH_MB }));
       return;
     }
 
@@ -305,7 +325,7 @@ export function UniversalUpload({
                 {t('UPLOAD.DRAG_DROP')}
               </p>
               <p className="text-sm text-muted-foreground">
-                {t('UPLOAD.SUPPORTS')}
+                {t('UPLOAD.SUPPORTS', { maxSizeMB })}
               </p>
             </div>
           )}
@@ -358,7 +378,7 @@ export function UniversalUpload({
           <Alert variant="destructive">
             <AlertCircle className="h-4 w-4" />
             <AlertDescription>
-              {t('UPLOAD.MAX_SIZE_WARNING')}
+              {t('UPLOAD.MAX_SIZE_WARNING', { maxSizeMB })}
             </AlertDescription>
           </Alert>
         )}
