@@ -19,10 +19,22 @@ const read = (path: string) => readFileSync(fromRoot(path), 'utf8');
 
 const serverColumns: Record<string, string[]> = JSON.parse(read('src/lib/server-export-columns.json'));
 
-/** Every column id a table source file defines (id: '...' and accessorKey: '...'). */
+const ID = /\bid:\s*['"]([A-Za-z0-9_]+)['"]/;
+const ACCESSOR_KEY = /\baccessorKey:\s*['"]([A-Za-z0-9_]+)['"]/;
+
+/**
+ * Every column id a table source file defines: each id: '...', and each accessorKey: '...'
+ * of a column that has no id of its own (written on the same line or the line before).
+ */
 function columnIdsIn(path: string): Set<string> {
   const ids = new Set<string>();
-  for (const match of read(path).matchAll(/\b(?:id|accessorKey):\s*['"]([A-Za-z0-9_]+)['"]/g)) ids.add(match[1]);
+  const lines = read(path).split('\n');
+  lines.forEach((line, index) => {
+    const id = line.match(ID);
+    if (id) ids.add(id[1]);
+    const accessorKey = line.match(ACCESSOR_KEY);
+    if (accessorKey && !id && !ID.test(lines[index - 1] ?? '')) ids.add(accessorKey[1]);
+  });
   return ids;
 }
 
@@ -66,6 +78,11 @@ const CONVERTED_TABLES: ConvertedTable[] = [
   widget('SCT', 'sct'),
   widget('Templating', 'templating'),
   widget('Install Scheduled', 'installScheduled'),
+  {
+    name: 'Cut List',
+    serverSet: `fabs/${FAB_LIST_TABLES.cutList.list}`,
+    source: 'src/pages/jobs/roles/production-coordinator/CutListTableWithCalculations.tsx',
+  },
 ];
 
 /** The column ids a table can put in an export: what it shows, minus the UI-only columns. */

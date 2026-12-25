@@ -62,6 +62,31 @@ export const FAB_LIST_TABLES = {
     columns: ['fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'revenue', 'gp', 'est_completion_date', 'percent_complete', 'install_scheduling_notes', 'install_completion_notes', 'installer', 'extra_crew', 'install_date', 'install_confirmed', 'install_completed', 'shop_status'],
     sortKeys: { ...FAB_SORT_KEYS, revenue: 'revenue', install_date: 'install_date' },
   },
+  cutList: {
+    list: 'cut_list',
+    // The Cut List shows every column its table defines.
+    columns: ['fab_type', 'fab_id', 'job_name', 'job_no', 'fab_info', 'fp_completed', 'shop_ready', 'no_of_pcs', 'total_sq_ft', 'wl_ln_ft', 'wj_miter_lnft', 'edging_ln_ft', 'cnc_ln_ft', 'milter_ln_ft', 'saw_cut_lnft', 'saw_miter_lnft', 'cost_of_stone', 'revenue', 'gp', 'sales_person', 'fab_notes'],
+    sortKeys: {
+      fab_type: 'fab_type',
+      fab_id: 'fab_id',
+      job_name: 'job_name',
+      job_no: 'job_no',
+      fp_completed: 'final_programming_completed_date',
+      no_of_pcs: 'no_of_pieces',
+      total_sq_ft: 'total_sq_ft',
+      wl_ln_ft: 'wj_linft',
+      wj_miter_lnft: 'wj_miter_lnft',
+      edging_ln_ft: 'edging_linft',
+      cnc_ln_ft: 'cnc_linft',
+      milter_ln_ft: 'miter_linft',
+      saw_cut_lnft: 'saw_cut_lnft',
+      saw_miter_lnft: 'saw_miter_lnft',
+      cost_of_stone: 'cost_of_stone',
+      revenue: 'revenue',
+      gp: 'gp',
+      sales_person: 'sales_person_name',
+    },
+  },
 } satisfies Record<string, FabListTable>;
 
 /** "Export CSV > All pages" for a FAB table: the list's own request plus which table is exporting. */
