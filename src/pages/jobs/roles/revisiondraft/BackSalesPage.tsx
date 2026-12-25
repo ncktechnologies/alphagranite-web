@@ -3,7 +3,9 @@ import { stageTimerFields } from '@/pages/jobs/components/stageTimerStatus';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
-import { useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery, Fab } from '@/store/api/job';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useTableState } from '@/hooks/use-table-state';
 import { useDrafterFilter } from '@/hooks/use-drafter-filter';
@@ -100,6 +102,8 @@ export function DraftRevisionPage() {
             skip,
             limit: tableState.pagination.pageSize,
             current_stage: 'revision',
+            // A sorted column is ordered by the server over the whole list; otherwise the stage's own order.
+            ...fabListSort(tableState.sorting, FAB_LIST_TABLES.revisions.sortKeys),
         };
         if (tableState.searchQuery) params.search = tableState.searchQuery;
         if (tableState.searchType) params.type = tableState.searchType;
@@ -137,9 +141,15 @@ export function DraftRevisionPage() {
         tableState.dateFilter,
         tableState.dateRange,
         salesPersons,
+        tableState.sorting,
     ]);
 
     const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsQuery(queryParams);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.revisions, fabListRequestParams(queryParams)),
+        [queryParams],
+    );
 
     const [selectedRows, setSelectedRows] = useState<string[]>([]);
     const [showAssignModal, setShowAssignModal] = useState(false);
@@ -262,7 +272,9 @@ export function DraftRevisionPage() {
                 onAssignDrafterClick={handleAssignDrafterClick}
                 onReassignDrafterClick={handleReassignDrafterClick}
                 onReassignRevisorClick={handleReassignRevisorClick}
-                visibleColumns={['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'revision_reason', 'total_sq_ft', 'draft_notes', 'sales_person_name', 'revisor', 'revision_type', 'revision_notes', 'revision_note', 'timer_status']}
+                visibleColumns={FAB_LIST_TABLES.revisions.columns}
+                serverSortKeys={FAB_LIST_TABLES.revisions.sortKeys}
+                exportAll={exportAll}
                 timerStatusTitle="REVISION Status"
                 canAddNote={canAddNote}
                 canToggleOnHold={canToggleOnHold}
