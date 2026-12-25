@@ -321,6 +321,7 @@ const STAGE_NAMES: Record<string, string> = {
   install_completion: 'Install Scheduled',
 };
 
+const FAB_TABLES = new Set(['fab', 'fabs']);
 const STAGE_FIELDS = new Set(['current_stage', 'next_stage', 'stage']);
 const ISO_DATE_TIME = /^\d{4}-\d{2}-\d{2}[T ]\d{2}:\d{2}(:\d{2}(\.\d+)?)?/;
 const ISO_DATE = /^\d{4}-\d{2}-\d{2}$/;
@@ -362,13 +363,22 @@ export interface AuditDiffRow {
   after: string;
 }
 
-/** Rows of the before/after table for one audit entry. */
-export function auditDiffRows(changes: AuditChange[] | null | undefined): AuditDiffRow[] {
+/** A FAB's status is saved as 1 or 0. Staff know it as Active or On hold. */
+function formatDiffValue(value: unknown, field: string, table?: string | null): string {
+  if ((field === 'status_id' || field === 'status') && table && FAB_TABLES.has(table.toLowerCase())) {
+    if (value === 1 || value === '1') return 'Active';
+    if (value === 0 || value === '0') return 'On hold';
+  }
+  return formatAuditValue(value, field);
+}
+
+/** Rows of the before/after table for one audit entry. Pass the entry's table so FAB values read as staff know them. */
+export function auditDiffRows(changes: AuditChange[] | null | undefined, table?: string | null): AuditDiffRow[] {
   return (changes ?? []).map((change) => ({
     field: change.field,
     label: fieldLabel(change.field),
-    before: formatAuditValue(change.old, change.field),
-    after: formatAuditValue(change.new, change.field),
+    before: formatDiffValue(change.old, change.field, table),
+    after: formatDiffValue(change.new, change.field, table),
   }));
 }
 
