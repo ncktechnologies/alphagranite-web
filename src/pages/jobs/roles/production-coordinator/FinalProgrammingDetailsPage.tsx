@@ -265,7 +265,7 @@ export function FinalProgrammingDetailsPage() {
     const noteText = data?.note?.trim();
 
     try {
-      await toggleFabOnHold({ fab_id: fabId, on_hold: true }).unwrap();
+      await toggleFabOnHold({ fab_id: fabId, on_hold: true, reason: data?.note }).unwrap();
       if (data?.note) {
         await createFabNote({ fab_id: fabId, note: data.note, stage: 'final_programming' }).unwrap();
       }

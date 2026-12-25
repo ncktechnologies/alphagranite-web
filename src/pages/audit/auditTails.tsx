@@ -1,764 +1,591 @@
-import { useSessionState } from '@/hooks/use-session-state';
-import { useState, useMemo, useEffect } from 'react';
-import { useGetAuditTrailsQuery, useGetAuditSummaryQuery, useGetAuditByIdQuery } from '@/store/api/audit';
-import { DataGrid } from '@/components/ui/data-grid';
-import { DataGridPagination } from '@/components/ui/data-grid-pagination';
-import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
-import { Card, CardHeader, CardToolbar, CardTable, CardFooter, CardHeading } from '@/components/ui/card';
-import { Button } from '@/components/ui/button';
-import { Input } from '@/components/ui/input';
-import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
-import { Calendar } from '@/components/ui/calendar';
+import { useEffect, useMemo, useState } from 'react';
+import { Link } from 'react-router-dom';
 import { format } from 'date-fns';
 import { DateRange } from 'react-day-picker';
-import { Search, X, CalendarDays, Eye, ChevronUp, ChevronDown } from 'lucide-react';
-import { cn } from '@/lib/utils';
-import { BackButton } from '@/components/common/BackButton';
-import { PaginationState, useReactTable, getCoreRowModel, getPaginationRowModel, ColumnDef, flexRender } from '@tanstack/react-table';
-import { Skeleton } from '@/components/ui/skeleton';
-import { useGetEmployeesQuery } from '@/store/api/employee';
+import { toast } from 'sonner';
 import {
-  Sheet,
-  SheetContent,
-  SheetHeader,
-  SheetTitle,
-  SheetBody,
-  SheetFooter,
-} from '@/components/ui/sheet';
-import { ScrollArea } from '@/components/ui/scroll-area';
-import { getLockedCellProps } from '@/components/ui/data-grid-table';
+  ColumnDef,
+  ExpandedState,
+  getCoreRowModel,
+  PaginationState,
+  SortingState,
+  useReactTable,
+} from '@tanstack/react-table';
+import { AlertCircle, CalendarDays, ChevronDown, ChevronRight, Download, Search, X } from 'lucide-react';
+import { useSessionState } from '@/hooks/use-session-state';
+import { AuditTrail, useGetAuditOptionsQuery, useGetAuditTrailsQuery } from '@/store/api/audit';
+import { useGetEmployeesQuery } from '@/store/api/employee';
+import { DataGrid } from '@/components/ui/data-grid';
+import { DataGridTable } from '@/components/ui/data-grid-table';
+import { DataGridPagination } from '@/components/ui/data-grid-pagination';
+import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
+import { Card, CardFooter, CardHeader, CardHeading, CardTable, CardToolbar } from '@/components/ui/card';
+import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
+import { Badge } from '@/components/ui/badge';
+import { Button } from '@/components/ui/button';
+import { Calendar } from '@/components/ui/calendar';
+import { Checkbox } from '@/components/ui/checkbox';
+import { Input } from '@/components/ui/input';
+import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
+import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
+import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
+import { BackButton } from '@/components/common/BackButton';
+import { cn } from '@/lib/utils';
+import { downloadFile } from '@/lib/download-file';
+import {
+  activeAuditFilterCount,
+  auditContextRows,
+  auditCsvUrl,
+  auditDiffRows,
+  AuditLogFilters,
+  auditListParams,
+  EMPTY_AUDIT_FILTERS,
+  formatAuditTime,
+  operationLabel,
+  tableLabel,
+} from '@/lib/audit-log';
 
-// ─── Types ──────────────────────────────────────────────────────────────────
-interface AuditTrail {
-  audit_id: number;
-  timestamp: string;
-  operation: string | null;
-  resource_type: string | null;
-  table: string | null;
-  message: string | null;
-  request: {
-    method: string | null;
-    path: string | null;
-    status_code: number | null;
-    ip_address: string | null;
-    browser: string | null;
-  };
-  actor: {
-    id: number;
-    username: string;
-    full_name: string;
-    email: string;
-  };
-  linked_job: {
-    id: number;
-    name: string;
-    job_number: string;
-  } | null;
-  linked_fab: {
-    id: number;
-    fab_type: string;
-    current_stage: string;
-  } | null;
-  summary: {
-    performed_by: string;
-    did_what: string;
-    where: string | null;
-  };
-  manipulated_data: {
-    record_id: number | null;
-    old_values: any;
-    new_values: any;
-  };
+// eslint-disable-next-line @typescript-eslint/no-explicit-any
+const baseUrl = `${(import.meta as any).env?.VITE_ALPHA_GRANITE_BASE_URL || ''}`;
+
+const DEFAULT_SORT: SortingState = [{ id: 'timestamp', desc: true }];
+
+const userName = (record: AuditTrail) =>
+  record.user_name || record.actor?.full_name || record.actor?.username || record.summary?.performed_by || 'System';
+
+/** The before/after table and the other facts of one entry, shown when its row is opened. */
+function AuditEntryDetails({ record }: { record: AuditTrail }) {
+  const diffRows = auditDiffRows(record.changes);
+  const contextRows = auditContextRows(record.context);
+  const isRequest = record.entry_type === 'request';
+  const fabId = record.fab_id ?? record.linked_fab?.id;
+
+  const facts: { label: string; value: React.ReactNode }[] = [];
+  if (record.role) facts.push({ label: 'Role at the time', value: record.role });
+  if (record.department) {
+    facts.push({
+      label: record.department_is_current ? 'Department (today)' : 'Department at the time',
+      value: record.department,
+    });
+  }
+  if (fabId) {
+    facts.push({
+      label: 'FAB',
+      value: (
+        <Link to={`/sales/${fabId}`} className="text-primary hover:underline" onClick={(e) => e.stopPropagation()}>
+          FAB {fabId}
+        </Link>
+      ),
+    });
+  }
+  if (record.linked_job) {
+    facts.push({ label: 'Job', value: `${record.linked_job.job_number || ''} ${record.linked_job.name || ''}`.trim() });
+  }
+  contextRows.forEach((row) => facts.push(row));
+  if (isRequest) {
+    if (record.request?.path) facts.push({ label: 'Request', value: `${record.request.method ?? ''} ${record.request.path}` });
+    if (record.request?.status_code) facts.push({ label: 'Result', value: String(record.request.status_code) });
+    if (record.request?.ip_address) facts.push({ label: 'IP address', value: record.request.ip_address });
+  }
+
+  return (
+    <div className="grid gap-4 bg-muted/40 px-4 py-4 lg:grid-cols-[minmax(0,2fr)_minmax(0,1fr)]">
+      <div className="min-w-0">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">What changed</div>
+        {diffRows.length > 0 ? (
+          <div className="overflow-x-auto rounded-md border border-border bg-background">
+            <table className="w-full text-sm">
+              <thead>
+                <tr className="border-b border-border bg-muted/60 text-left text-xs text-muted-foreground">
+                  <th className="px-3 py-2 font-medium">Field</th>
+                  <th className="px-3 py-2 font-medium">Before</th>
+                  <th className="px-3 py-2 font-medium">After</th>
+                </tr>
+              </thead>
+              <tbody>
+                {diffRows.map((row) => (
+                  <tr key={row.field} className="border-b border-border last:border-b-0 align-top">
+                    <td className="px-3 py-2 font-medium text-foreground">{row.label}</td>
+                    <td className="px-3 py-2 text-muted-foreground break-words">{row.before}</td>
+                    <td className="px-3 py-2 text-foreground break-words">{row.after}</td>
+                  </tr>
+                ))}
+              </tbody>
+            </table>
+          </div>
+        ) : (
+          <p className="text-sm text-muted-foreground">
+            {isRequest
+              ? 'This is a line from the request log. It records who called what, without before and after values.'
+              : 'No before and after values were recorded for this entry.'}
+          </p>
+        )}
+      </div>
+
+      <div className="min-w-0">
+        <div className="mb-2 text-xs font-semibold uppercase tracking-wide text-muted-foreground">Details</div>
+        <dl className="space-y-1.5 text-sm">
+          <div className="flex gap-2">
+            <dt className="w-36 shrink-0 text-muted-foreground">Summary</dt>
+            <dd className="min-w-0 break-words text-foreground">{record.message || '—'}</dd>
+          </div>
+          {facts.map((fact) => (
+            <div key={fact.label} className="flex gap-2">
+              <dt className="w-36 shrink-0 text-muted-foreground">{fact.label}</dt>
+              <dd className="min-w-0 break-words text-foreground">{fact.value}</dd>
+            </div>
+          ))}
+        </dl>
+      </div>
+    </div>
+  );
 }
 
-// ─── Component ──────────────────────────────────────────────────────────────
 export function AuditTrails() {
-  // ── Filter states ──────────────────────────────────────────────────────
   const [search, setSearch] = useSessionState('search:audit-trail', '');
-  const [page, setPage] = useState(1);
-  const [pageSize, setPageSize] = useState(100); // ✅ default 100
-  const [userId, setUserId] = useState<string>('all');
-  const [operation, setOperation] = useState<string>('all');
-  const [resourceType, setResourceType] = useState<string>('all');
-  const [jobId, setJobId] = useState<string>('');
-  const [fabId, setFabId] = useState<string>('');
-  const [dateRange, setDateRange] = useState<DateRange | undefined>(undefined);
-  const [tempDateRange, setTempDateRange] = useState<DateRange | undefined>(undefined);
+  const [filters, setFilters] = useState<Omit<AuditLogFilters, 'search'>>(EMPTY_AUDIT_FILTERS);
+  const [pagination, setPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 50 });
+  const [sorting, setSorting] = useState<SortingState>(DEFAULT_SORT);
+  const [expanded, setExpanded] = useState<ExpandedState>({});
   const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-  const [month, setMonth] = useState(new Date());
+  const [draftRange, setDraftRange] = useState<DateRange | undefined>(undefined);
+  const [isExporting, setIsExporting] = useState(false);
 
-  // ── Summary state ──────────────────────────────────────────────────────
-  const [summaryHours, setSummaryHours] = useState(24);
-  const [showSummary, setShowSummary] = useState(true);
+  // Typing in the search box should not fire a request per keystroke.
+  const [debouncedSearch, setDebouncedSearch] = useState(search);
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
 
-  // ── Detail sheet state ────────────────────────────────────────────────
-  const [detailId, setDetailId] = useState<number | null>(null);
-  const [isDetailOpen, setIsDetailOpen] = useState(false);
+  const allFilters: AuditLogFilters = useMemo(() => ({ ...filters, search: debouncedSearch }), [filters, debouncedSearch]);
+  const sort = sorting[0] ?? null;
 
-  // ── Queries ────────────────────────────────────────────────────────────
-  const queryParams = useMemo(() => {
-    const params: any = { page, page_size: pageSize };
-    if (search.trim()) params.search = search.trim();
-    if (userId !== 'all') params.user_id = parseInt(userId);
-    if (operation !== 'all') params.operation = operation;
-    if (resourceType !== 'all') params.resource_type = resourceType;
-    if (jobId.trim()) params.job_id = parseInt(jobId);
-    if (fabId.trim()) params.fab_id = parseInt(fabId);
-    if (dateRange?.from) {
-      params.start_date = format(dateRange.from, "yyyy-MM-dd'T'HH:mm:ss");
-      params.end_date = dateRange.to ? format(dateRange.to, "yyyy-MM-dd'T'HH:mm:ss") : format(dateRange.from, "yyyy-MM-dd'T'HH:mm:ss");
-    }
-    return params;
-  }, [page, pageSize, search, userId, operation, resourceType, jobId, fabId, dateRange]);
+  const setFilter = <K extends keyof Omit<AuditLogFilters, 'search'>>(key: K, value: AuditLogFilters[K]) =>
+    setFilters((current) => ({ ...current, [key]: value }));
 
-  const { data: trailsData, isLoading, refetch } = useGetAuditTrailsQuery(queryParams);
-  const { data: summaryData, isLoading: isSummaryLoading } = useGetAuditSummaryQuery({ last_hours: summaryHours });
-  const { data: detailData, isLoading: isDetailLoading } = useGetAuditByIdQuery(
-    { audit_id: detailId! },
-    { skip: !detailId }
+  // Any change to what is listed starts again from the first page with rows closed.
+  useEffect(() => {
+    setPagination((current) => (current.pageIndex === 0 ? current : { ...current, pageIndex: 0 }));
+    setExpanded({});
+  }, [allFilters, sort?.id, sort?.desc]);
+
+  const queryParams = useMemo(
+    () => auditListParams(allFilters, sort, pagination.pageIndex + 1, pagination.pageSize),
+    [allFilters, sort, pagination],
   );
+  const { data, isLoading, isFetching, error } = useGetAuditTrailsQuery(queryParams, {
+    refetchOnMountOrArgChange: true,
+  });
+  // eslint-disable-next-line @typescript-eslint/no-explicit-any
+  const errorStatus = (error as any)?.status as number | undefined;
+  const noAccess = errorStatus === 403;
 
-  // ── Fetch employees for user filter ──────────────────────────────────
-  const { data: employeesData } = useGetEmployeesQuery();
-
-  // ── Extract unique values for filter options ─────────────────────────
-  const operationOptions = useMemo(() => {
-    if (!trailsData?.records) return [];
-    const ops = new Set<string>();
-    trailsData.records.forEach((item: AuditTrail) => {
-      if (item.operation) ops.add(item.operation);
-    });
-    return Array.from(ops).sort();
-  }, [trailsData]);
-
-  const resourceTypeOptions = useMemo(() => {
-    if (!trailsData?.records) return [];
-    const types = new Set<string>();
-    trailsData.records.forEach((item: AuditTrail) => {
-      if (item.resource_type) types.add(item.resource_type);
-    });
-    return Array.from(types).sort();
-  }, [trailsData]);
+  const { data: options } = useGetAuditOptionsQuery(undefined, { skip: noAccess });
+  const { data: employeesData } = useGetEmployeesQuery({ limit: 500, status_id: null }, { skip: noAccess });
 
   const employeeOptions = useMemo(() => {
-    if (!employeesData?.data) return [];
-    return employeesData.data.map((emp: any) => ({
-      value: String(emp.id),
-      label: emp.full_name || `${emp.first_name || ''} ${emp.last_name || ''}`.trim() || emp.name || `Employee ${emp.id}`,
-    }));
+    // eslint-disable-next-line @typescript-eslint/no-explicit-any
+    const employees: any[] = (employeesData as any)?.data ?? (Array.isArray(employeesData) ? employeesData : []);
+    return employees
+      .map((employee) => ({
+        value: String(employee.id),
+        label:
+          employee.full_name ||
+          `${employee.first_name || ''} ${employee.last_name || ''}`.trim() ||
+          employee.name ||
+          `Employee ${employee.id}`,
+      }))
+      .sort((a, b) => a.label.localeCompare(b.label));
   }, [employeesData]);
 
-  // ─── Reset page when filters change ──────────────────────────────────
-  useEffect(() => {
-    setPage(1);
-  }, [search, userId, operation, resourceType, jobId, fabId, dateRange]);
+  const operationOptions = useMemo(
+    () =>
+      (options?.operations ?? [])
+        .map((value) => ({ value, label: operationLabel(value) }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [options],
+  );
+  const tableOptions = useMemo(
+    () =>
+      (options?.tables ?? [])
+        .map((value) => ({ value, label: tableLabel(value) }))
+        .sort((a, b) => a.label.localeCompare(b.label)),
+    [options],
+  );
 
-  // ─── Columns ──────────────────────────────────────────────────────────
-  const columns = useMemo<ColumnDef<AuditTrail>[]>(() => {
-    // Helper to format header: replace underscores with spaces
-    const formatHeader = (key: string) => key.replace(/_/g, ' ').toUpperCase();
+  const records = data?.records ?? [];
+  const total = data?.pagination?.total ?? 0;
 
-    return [
-      // ID column removed
+  const columns = useMemo<ColumnDef<AuditTrail>[]>(
+    () => [
       {
-        id: 'actor',
-        accessorKey: 'actor.full_name',
-        header: ({ column }) => <DataGridColumnHeader title="USER" column={column} />,
-        cell: ({ row }) => <span>{row.original.actor?.full_name || row.original.actor?.username || `User ${row.original.actor?.id}`}</span>,
-        size: 150,
-      },
-      {
-        id: 'operation',
-        accessorKey: 'operation',
-        header: ({ column }) => <DataGridColumnHeader title="OPERATION" column={column} />,
-        cell: ({ row }) => (
-          <span className="uppercase px-2 py-0.5 rounded bg-accent text-xs font-medium">
-            {row.original.operation || '—'}
-          </span>
-        ),
-        size: 120,
-      },
-      {
-        id: 'resource_type',
-        accessorKey: 'resource_type',
-        header: ({ column }) => <DataGridColumnHeader title="RESOURCE" column={column} />,
-        cell: ({ row }) => row.original.resource_type || '—',
-        size: 120,
-      },
-      {
-        id: 'linked_job',
-        accessorKey: 'linked_job',
-        header: ({ column }) => <DataGridColumnHeader title="JOB" column={column} />,
-        cell: ({ row }) => {
-          const job = row.original.linked_job;
-          return job ? `${job.job_number || ''} - ${job.name}` : '—';
-        },
-        size: 150,
-      },
-      {
-        id: 'linked_fab',
-        accessorKey: 'linked_fab',
-        header: ({ column }) => <DataGridColumnHeader title="FAB" column={column} />,
-        cell: ({ row }) => {
-          const fab = row.original.linked_fab;
-          return fab ? `#${fab.id} (${fab.fab_type})` : '—';
-        },
-        size: 100,
-      },
-      {
-        id: 'summary',
-        accessorKey: 'summary.did_what',
-        header: ({ column }) => <DataGridColumnHeader title="ACTION" column={column} />,
-        cell: ({ row }) => <span className="text-sm truncate max-w-[200px] inline-block">{row.original.summary?.did_what || row.original.message || '—'}</span>,
-        size: 300,
+        id: 'expander',
+        header: () => null,
+        cell: ({ row }) =>
+          row.getIsExpanded() ? (
+            <ChevronDown className="size-4 text-muted-foreground" aria-label="Hide details" />
+          ) : (
+            <ChevronRight className="size-4 text-muted-foreground" aria-label="Show details" />
+          ),
+        size: 36,
+        enableSorting: false,
+        enableHiding: false,
+        meta: { expandedContent: (record) => <AuditEntryDetails record={record} /> },
       },
       {
         id: 'timestamp',
         accessorKey: 'timestamp',
-        header: ({ column }) => <DataGridColumnHeader title="TIMESTAMP" column={column} />,
-        cell: ({ row }) => format(new Date(row.original.timestamp), 'MMM dd, yyyy HH:mm:ss'),
-        size: 180,
+        header: ({ column }) => <DataGridColumnHeader title="Date and time" column={column} />,
+        cell: ({ row }) => <span className="whitespace-nowrap">{formatAuditTime(row.original.timestamp)}</span>,
+        size: 190,
       },
       {
-        id: 'actions',
-        header: () => null,
-        cell: ({ row }) => (
-          <Button
-            variant="primary"
-            size="sm"
-            onClick={() => { setDetailId(row.original.audit_id); setIsDetailOpen(true); }}
-          >
-            View
-          </Button>
-        ),
-        size: 80,
-        enableSorting: false,
+        id: 'user',
+        accessorFn: (record) => userName(record),
+        header: ({ column }) => <DataGridColumnHeader title="User" column={column} />,
+        cell: ({ row }) => userName(row.original),
+        size: 160,
       },
-    ];
-  }, []);
+      {
+        id: 'department',
+        accessorKey: 'department',
+        header: ({ column }) => <DataGridColumnHeader title="Department" column={column} />,
+        cell: ({ row }) =>
+          row.original.department ? (
+            <span title={row.original.department_is_current ? 'Where this person works today' : undefined}>
+              {row.original.department}
+              {row.original.department_is_current && <span className="text-muted-foreground"> *</span>}
+            </span>
+          ) : (
+            '—'
+          ),
+        size: 140,
+      },
+      {
+        id: 'operation',
+        accessorKey: 'operation',
+        header: ({ column }) => <DataGridColumnHeader title="Action" column={column} />,
+        cell: ({ row }) => (
+          <Badge
+            variant={row.original.entry_type === 'request' ? 'secondary' : 'info'}
+            appearance="light"
+            className="whitespace-nowrap"
+          >
+            {operationLabel(row.original.operation, row.original.entry_type)}
+          </Badge>
+        ),
+        size: 190,
+      },
+      {
+        id: 'table',
+        accessorKey: 'table',
+        header: ({ column }) => <DataGridColumnHeader title="Area" column={column} />,
+        cell: ({ row }) => tableLabel(row.original.table || row.original.resource_type),
+        size: 140,
+      },
+      {
+        id: 'record_id',
+        accessorFn: (record) => record.record_id ?? record.manipulated_data?.record_id ?? null,
+        header: ({ column }) => <DataGridColumnHeader title="Record" column={column} />,
+        cell: ({ row }) => row.original.record_id ?? row.original.manipulated_data?.record_id ?? '—',
+        size: 90,
+      },
+      {
+        id: 'summary',
+        accessorKey: 'message',
+        header: ({ column }) => <DataGridColumnHeader title="Summary" column={column} />,
+        cell: ({ row }) => (
+          <span className="line-clamp-2 break-words" title={row.original.message ?? undefined}>
+            {row.original.message || '—'}
+          </span>
+        ),
+        size: 380,
+      },
+    ],
+    [],
+  );
 
-  // ─── Table instance ──────────────────────────────────────────────────
   const table = useReactTable({
     columns,
-    data: trailsData?.records || [],
-    state: { pagination: { pageIndex: page - 1, pageSize } },
+    data: records,
+    getRowId: (record) => String(record.audit_id),
+    pageCount: Math.max(1, Math.ceil(total / pagination.pageSize)),
+    state: { pagination, sorting, expanded },
     onPaginationChange: (updater) => {
-      const newPagination = typeof updater === 'function' ? updater({ pageIndex: page - 1, pageSize }) : updater;
-      setPage(newPagination.pageIndex + 1);
-      setPageSize(newPagination.pageSize);
+      setExpanded({});
+      setPagination(updater);
     },
+    onSortingChange: setSorting,
+    onExpandedChange: setExpanded,
+    getRowCanExpand: () => true,
     manualPagination: true,
-    pageCount: Math.ceil((trailsData?.pagination?.total || 0) / pageSize),
+    manualSorting: true,
+    enableSortingRemoval: false,
     getCoreRowModel: getCoreRowModel(),
-    getPaginationRowModel: getPaginationRowModel(),
   });
 
-  // ─── Clear all filters ──────────────────────────────────────────────
-  const clearAll = () => {
+  const toggleRow = (record: AuditTrail) => {
+    const id = String(record.audit_id);
+    setExpanded((current) => {
+      const open = current === true ? {} : { ...current };
+      if (open[id]) delete open[id];
+      else open[id] = true;
+      return open;
+    });
+  };
+
+  const filterCount = activeAuditFilterCount(allFilters);
+  const clearFilters = () => {
     setSearch('');
-    setUserId('all');
-    setOperation('all');
-    setResourceType('all');
-    setJobId('');
-    setFabId('');
-    setDateRange(undefined);
+    setFilters(EMPTY_AUDIT_FILTERS);
+    setDraftRange(undefined);
   };
 
-  // ─── Render summary cards ────────────────────────────────────────────
-const renderSummary = () => {
-  if (isSummaryLoading) {
-    return (
-      <div className="grid grid-cols-1 md:grid-cols-4 gap-4">
-        {[1, 2, 3, 4].map((i) => (
-          <Skeleton key={i} className="h-24 w-full" />
-        ))}
-      </div>
-    );
-  }
-
-  if (!summaryData) {
-    return (
-      <Card className="p-6 text-center text-muted-foreground">
-        No summary data available.
-      </Card>
-    );
-  }
-
-  const {
-    total_events,
-    window,
-    top_operations = [],
-    top_resources = [],
-    top_users = [],
-  } = summaryData;
-
-  // ✅ Filter out "login_success" from top operations
-  const filteredTopOperations = top_operations.filter(op => op.operation !== 'login_success');
-
-  const topOp = filteredTopOperations.length ? filteredTopOperations[0] : null;
-  const topRes = top_resources.length ? top_resources[0] : null;
-  const topUser = top_users.length ? top_users[0] : null;
-
-  const renderBarList = (items: any[], labelKey: string, countKey: string, maxCount: number) => {
-    if (items.length === 0) return <p className="text-sm text-muted-foreground">No data</p>;
-    return (
-      <div className="space-y-1.5">
-        {items.slice(0, 5).map((item) => {
-          const label = item[labelKey] || 'Other';
-          const count = item[countKey] || 0;
-          const width = maxCount > 0 ? (count / maxCount) * 100 : 0;
-          return (
-            <div key={label} className="flex items-center gap-2 text-sm">
-              <span className="w-20 truncate font-medium">{label}</span>
-              <div className="flex-1 h-2 bg-accent rounded-full overflow-hidden">
-                <div
-                  className="h-full bg-primary rounded-full transition-all"
-                  style={{ width: `${Math.max(width, 2)}%` }}
-                />
-              </div>
-              <span className="text-xs text-muted-foreground w-6 text-right">{count}</span>
-            </div>
-          );
-        })}
-      </div>
-    );
+  const handleExport = async () => {
+    setIsExporting(true);
+    const toastId = toast.loading(`Preparing ${total.toLocaleString()} ${total === 1 ? 'entry' : 'entries'} for download…`);
+    try {
+      await downloadFile(auditCsvUrl(baseUrl, allFilters, sort), 'audit-log.csv', 'text/csv');
+      toast.success('Audit log downloaded.', { id: toastId });
+    } catch (err) {
+      toast.error(err instanceof Error ? err.message : 'The download failed.', { id: toastId });
+    } finally {
+      setIsExporting(false);
+    }
   };
 
-  const summaryCards = [
-    {
-      label: 'Total Events',
-      value: total_events ?? 0,
-    },
-    {
-      label: 'Time Window',
-      value: window ? `Last ${window.last_hours}h` : '—',
-      sub: window
-        ? `${new Date(window.since).toLocaleDateString()} – ${new Date(window.until).toLocaleDateString()}`
-        : undefined,
-    },
-    {
-      label: 'Top Operation',
-      value: topOp?.operation || '—',
-      sub: topOp ? `${topOp.count} events` : undefined,
-    },
-    {
-      label: 'Top Resource',
-      value: topRes?.resource_type || '—',
-      sub: topRes ? `${topRes.count} events` : undefined,
-    },
-    {
-      label: 'Top User',
-      value: topUser?.full_name || topUser?.username || '—',
-      sub: topUser ? `${topUser.count} events` : undefined,
-    },
-  ];
-
-  const maxOpCount = filteredTopOperations.length ? Math.max(...filteredTopOperations.map((o) => o.count)) : 1;
-  const maxResCount = top_resources.length ? Math.max(...top_resources.map((r) => r.count)) : 1;
-  const maxUserCount = top_users.length ? Math.max(...top_users.map((u) => u.count)) : 1;
-
-  return (
-    <div className="space-y-4">
-      <div className="grid grid-cols-2 md:grid-cols-5 gap-4">
-        {summaryCards.map((card) => (
-          <Card key={card.label} className="p-4 flex flex-col">
-            <div className="text-sm text-muted-foreground">{card.label}</div>
-            <div className="text-2xl font-semibold mt-1">{card.value}</div>
-            {card.sub && <div className="text-xs text-muted-foreground mt-1">{card.sub}</div>}
-          </Card>
-        ))}
-      </div>
-
-      <div className="grid grid-cols-1 md:grid-cols-3 gap-4">
-        <Card className="p-4">
-          <h4 className="text-sm font-medium mb-3">Top Operations</h4>
-          {renderBarList(filteredTopOperations, 'operation', 'count', maxOpCount)}
-        </Card>
-        <Card className="p-4">
-          <h4 className="text-sm font-medium mb-3">Top Resources</h4>
-          {renderBarList(top_resources, 'resource_type', 'count', maxResCount)}
-        </Card>
-        <Card className="p-4">
-          <h4 className="text-sm font-medium mb-3">Top Users</h4>
-          {renderBarList(top_users, 'full_name', 'count', maxUserCount)}
-        </Card>
-      </div>
-
-      
-    </div>
-  );
-};
+  const dateLabel = filters.from
+    ? filters.to && filters.to.getTime() !== filters.from.getTime()
+      ? `${format(filters.from, 'd MMM yyyy')} – ${format(filters.to, 'd MMM yyyy')}`
+      : format(filters.from, 'd MMM yyyy')
+    : 'Any date';
 
   return (
     <div className="flex flex-col gap-5 p-5">
-      {/* Header */}
-      <div className="flex justify-between items-center">
-        <div className="flex items-center gap-3">
-          <h1 className="text-2xl font-semibold text-secondary-foreground">Audit Trails</h1>
-          <Button
-            variant="ghost"
-            size="sm"
-            onClick={() => setShowSummary(!showSummary)}
-            className="h-8 px-2 text-muted-foreground"
-          >
-            {showSummary ? <ChevronUp className="h-4 w-4" /> : <ChevronDown className="h-4 w-4" />}
-            <span className="ml-1 text-sm">
-              {showSummary ? 'Hide Summary' : 'Show Summary'}
-            </span>
-          </Button>
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <div>
+          <h1 className="text-2xl font-semibold text-secondary-foreground">Audit Log</h1>
+          <p className="mt-1 text-sm text-muted-foreground">
+            Who changed what, and when. Click a row to see the values before and after the change.
+          </p>
         </div>
         <BackButton />
       </div>
 
-      {/* ─── Summary Time Filter ─────────────────────────────────────────── */}
-      {showSummary && (
-        <Card className="p-4">
-          <CardHeader className="py-2 px-4 justify-end">
-            <div className="flex items-center gap-3 justify-end">
-              <span className="text-sm font-medium text-muted-foreground">Summary Time Window</span>
-              <Select value={String(summaryHours)} onValueChange={(v) => setSummaryHours(Number(v))}>
-                <SelectTrigger className="w-[140px] h-8">
-                  <SelectValue placeholder="24 hours" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="24">24 hours</SelectItem>
-                  <SelectItem value="72">72 hours</SelectItem>
-                  <SelectItem value="168">7 days</SelectItem>
-                  <SelectItem value="720">30 days</SelectItem>
-                </SelectContent>
-              </Select>
-            </div>
-          </CardHeader>
-
-            {showSummary && renderSummary()}
-        </Card>
-      )}
-
-      {/* Collapsible Summary */}
-    
-
-      {/* Filters */}
-      
-      <Card>
-        <CardHeader className="py-3.5 border-b">
-          <CardHeading>
-            <div className="flex flex-wrap items-center gap-2">
-              <div className="relative">
-                <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
-                <Input
-                  placeholder="Search messages..."
-                  value={search}
-                  onChange={(e) => setSearch(e.target.value)}
-                  className="ps-9 w-[220px] h-[34px]"
-                />
-                {search && (
-                  <Button
-                    mode="icon"
-                    variant="ghost"
-                    className="absolute end-1.5 top-1/2 -translate-y-1/2 h-6 w-6"
-                    onClick={() => setSearch('')}
-                  >
-                    <X className="h-4 w-4" />
-                  </Button>
-                )}
-              </div>
-
-              <Select value={userId} onValueChange={setUserId}>
-                <SelectTrigger className="w-[150px] h-[34px]">
-                  <SelectValue placeholder="User" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Users</SelectItem>
-                  {employeeOptions.map((emp) => (
-                    <SelectItem key={emp.value} value={emp.value}>
-                      {emp.label}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={operation} onValueChange={setOperation}>
-                <SelectTrigger className="w-[150px] h-[34px]">
-                  <SelectValue placeholder="Operation" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Operations</SelectItem>
-                  {operationOptions.map((op) => (
-                    <SelectItem key={op} value={op}>
-                      {op}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Select value={resourceType} onValueChange={setResourceType}>
-                <SelectTrigger className="w-[150px] h-[34px]">
-                  <SelectValue placeholder="Resource" />
-                </SelectTrigger>
-                <SelectContent>
-                  <SelectItem value="all">All Resources</SelectItem>
-                  {resourceTypeOptions.map((rt) => (
-                    <SelectItem key={rt} value={rt}>
-                      {rt}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-
-              <Input
-                placeholder="Job ID"
-                value={jobId}
-                onChange={(e) => setJobId(e.target.value)}
-                className="w-[100px] h-[34px]"
-              />
-              <Input
-                placeholder="FAB ID"
-                value={fabId}
-                onChange={(e) => setFabId(e.target.value)}
-                className="w-[100px] h-[34px]"
-              />
-
-              <Popover open={isDatePickerOpen} onOpenChange={setIsDatePickerOpen}>
-                <PopoverTrigger asChild>
-                  <Button
-                    variant="outline"
-                    className={cn(
-                      'w-[200px] h-[34px] justify-start text-left',
-                      !dateRange && 'text-muted-foreground'
+      {noAccess ? (
+        <Alert variant="warning" appearance="light">
+          <AlertCircle className="h-4 w-4" />
+          <AlertTitle>You don&apos;t have access to the Audit Log</AlertTitle>
+          <AlertDescription>
+            Ask an administrator to give your role Read access to Audit Log in Roles &amp; Permissions.
+          </AlertDescription>
+        </Alert>
+      ) : (
+        <DataGrid
+          table={table}
+          recordCount={total}
+          isLoading={isLoading || isFetching}
+          loadingMode="skeleton"
+          onRowClick={toggleRow}
+          emptyMessage={
+            error
+              ? 'The audit log could not be loaded. Please try again.'
+              : filterCount > 0
+                ? 'No entries match these filters.'
+                : 'Nothing has been recorded yet.'
+          }
+          tableLayout={{ cellBorder: true, rowBorder: true, headerBackground: true, headerSticky: true }}
+        >
+          <Card>
+            <CardHeader className="border-b py-3.5 h-auto flex-wrap gap-3">
+              <CardHeading>
+                <div className="flex flex-wrap items-center gap-2">
+                  <div className="relative">
+                    <Search className="size-4 text-muted-foreground absolute start-3 top-1/2 -translate-y-1/2" />
+                    <Input
+                      placeholder="Search the summary…"
+                      aria-label="Search the summary"
+                      value={search}
+                      onChange={(e) => setSearch(e.target.value)}
+                      className="ps-9 w-[220px] h-[34px]"
+                    />
+                    {search && (
+                      <Button
+                        mode="icon"
+                        variant="ghost"
+                        aria-label="Clear search"
+                        className="absolute end-1.5 top-1/2 -translate-y-1/2 h-6 w-6"
+                        onClick={() => setSearch('')}
+                      >
+                        <X className="h-4 w-4" />
+                      </Button>
                     )}
-                  >
-                    <CalendarDays className="mr-2 h-4 w-4" />
-                    {dateRange?.from
-                      ? dateRange.to
-                        ? `${format(dateRange.from, 'MMM dd')} - ${format(dateRange.to, 'MMM dd')}`
-                        : format(dateRange.from, 'MMM dd')
-                      : 'Date range'}
-                  </Button>
-                </PopoverTrigger>
-                <PopoverContent className="w-auto p-0" align="start">
-                  <Calendar
-                    mode="range"
-                    month={month}
-                    onMonthChange={setMonth}
-                    selected={tempDateRange}
-                    onSelect={setTempDateRange}
-                    numberOfMonths={2}
+                  </div>
+
+                  <Select value={filters.userId} onValueChange={(value) => setFilter('userId', value)}>
+                    <SelectTrigger className="w-[170px] h-[34px]" aria-label="User">
+                      <SelectValue placeholder="User" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All users</SelectItem>
+                      {employeeOptions.map((employee) => (
+                        <SelectItem key={employee.value} value={employee.value}>
+                          {employee.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={filters.department} onValueChange={(value) => setFilter('department', value)}>
+                    <SelectTrigger className="w-[170px] h-[34px]" aria-label="Department">
+                      <SelectValue placeholder="Department" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All departments</SelectItem>
+                      {(options?.departments ?? []).map((department) => (
+                        <SelectItem key={department} value={department}>
+                          {department}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={filters.operation} onValueChange={(value) => setFilter('operation', value)}>
+                    <SelectTrigger className="w-[190px] h-[34px]" aria-label="Action">
+                      <SelectValue placeholder="Action" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All actions</SelectItem>
+                      {operationOptions.map((operation) => (
+                        <SelectItem key={operation.value} value={operation.value}>
+                          {operation.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Select value={filters.table} onValueChange={(value) => setFilter('table', value)}>
+                    <SelectTrigger className="w-[160px] h-[34px]" aria-label="Area">
+                      <SelectValue placeholder="Area" />
+                    </SelectTrigger>
+                    <SelectContent>
+                      <SelectItem value="all">All areas</SelectItem>
+                      {tableOptions.map((area) => (
+                        <SelectItem key={area.value} value={area.value}>
+                          {area.label}
+                        </SelectItem>
+                      ))}
+                    </SelectContent>
+                  </Select>
+
+                  <Input
+                    placeholder="Record ID"
+                    aria-label="Record ID"
+                    inputMode="numeric"
+                    value={filters.recordId}
+                    onChange={(e) => setFilter('recordId', e.target.value)}
+                    className="w-[110px] h-[34px]"
                   />
-                  <div className="flex justify-end gap-2 p-3 border-t">
-                    <Button
-                      variant="outline"
-                      size="sm"
-                      onClick={() => {
-                        setTempDateRange(undefined);
-                        setDateRange(undefined);
-                        setIsDatePickerOpen(false);
-                      }}
-                    >
-                      Reset
-                    </Button>
-                    <Button
-                      size="sm"
-                      onClick={() => {
-                        setDateRange(tempDateRange);
-                        setIsDatePickerOpen(false);
-                      }}
-                    >
-                      Apply
-                    </Button>
-                  </div>
-                </PopoverContent>
-              </Popover>
+                  <Input
+                    placeholder="FAB ID"
+                    aria-label="FAB ID"
+                    inputMode="numeric"
+                    value={filters.fabId}
+                    onChange={(e) => setFilter('fabId', e.target.value)}
+                    className="w-[100px] h-[34px]"
+                  />
 
-              <Button variant="ghost" size="sm" onClick={clearAll} className="h-[34px]">
-                Clear All
-              </Button>
-            </div>
-          </CardHeading>
-          {/* <CardToolbar>
-            <Button variant="outline" size="sm" onClick={() => refetch()} className="h-[34px]">
-              Refresh
-            </Button>
-          </CardToolbar> */}
-        </CardHeader>
-     
-
-      {/* ─── Table (no sticky header, no ScrollArea) ──────────────────── */}
-      <DataGrid table={table} recordCount={trailsData?.pagination?.total || 0} tableLayout={{ cellBorder: true, columnsPinnable: true }}>
-        <Card>
-          <CardTable>
-            <div className="overflow-x-auto">
-              <table className="w-full border-collapse">
-                <thead className="bg-muted border-b border-border">
-                  {table.getHeaderGroups().map((headerGroup) => (
-                    <tr key={headerGroup.id}>
-                      {headerGroup.headers.map((header) => (
-                        <th
-                          key={header.id}
-                          {...getLockedCellProps(header.column, { width: header.getSize() })}
-                          className="px-3 py-2 text-left text-xs font-semibold text-text-foreground"
+                  <Popover
+                    open={isDatePickerOpen}
+                    onOpenChange={(open) => {
+                      if (open) setDraftRange(filters.from ? { from: filters.from, to: filters.to } : undefined);
+                      setIsDatePickerOpen(open);
+                    }}
+                  >
+                    <PopoverTrigger asChild>
+                      <Button
+                        variant="outline"
+                        className={cn('h-[34px] justify-start text-left', !filters.from && 'text-muted-foreground')}
+                      >
+                        <CalendarDays className="mr-2 h-4 w-4" />
+                        {dateLabel}
+                      </Button>
+                    </PopoverTrigger>
+                    <PopoverContent className="w-auto p-0" align="start">
+                      <Calendar mode="range" selected={draftRange} onSelect={setDraftRange} numberOfMonths={2} />
+                      <div className="flex justify-end gap-2 border-t p-3">
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => {
+                            setDraftRange(undefined);
+                            setFilters((current) => ({ ...current, from: undefined, to: undefined }));
+                            setIsDatePickerOpen(false);
+                          }}
                         >
-                          {flexRender(header.column.columnDef.header, header.getContext())}
-                          {header.column.getCanResize() && (
-                            <div
-                              onDoubleClick={() => header.column.resetSize()}
-                              onMouseDown={header.getResizeHandler()}
-                              onTouchStart={header.getResizeHandler()}
-                              className="absolute top-0 h-full w-4 cursor-col-resize user-select-none touch-none -end-2 z-10 flex justify-center before:absolute before:w-px before:inset-y-0 before:bg-input before:-translate-x-px hover:before:bg-blue-500"
-                            />
-                          )}
-                        </th>
-                      ))}
-                    </tr>
-                  ))}
-                </thead>
-                <tbody>
-                  {table.getRowModel().rows.map((row) => (
-                    <tr key={row.id} className="border-b border-border hover:bg-muted/50">
-                      {row.getVisibleCells().map((cell) => (
-                        <td
-                          key={cell.id}
-                          {...getLockedCellProps(cell.column, { width: cell.column.getSize() })}
-                          className="px-3 py-2 text-sm text-secondary-foreground"
+                          Any date
+                        </Button>
+                        <Button
+                          size="sm"
+                          onClick={() => {
+                            setFilters((current) => ({
+                              ...current,
+                              from: draftRange?.from,
+                              to: draftRange?.to ?? draftRange?.from,
+                            }));
+                            setIsDatePickerOpen(false);
+                          }}
                         >
-                          {flexRender(cell.column.columnDef.cell, cell.getContext())}
-                        </td>
-                      ))}
-                    </tr>
-                  ))}
-                  {(!trailsData?.records || trailsData.records.length === 0) && (
-                    <tr>
-                      <td colSpan={columns.length} className="px-4 py-8 text-center text-sm text-text-foreground">
-                        No audit trails found.
-                      </td>
-                    </tr>
-                  )}
-                </tbody>
-              </table>
-            </div>
-          </CardTable>
-          <CardFooter>
-            <DataGridPagination />
-          </CardFooter>
-        </Card>
-      </DataGrid>
-       </Card>
-
-      {/* ── Detail Sheet ── */}
-      <Sheet open={isDetailOpen} onOpenChange={setIsDetailOpen}>
-        <SheetContent className="sm:w-[500px] rounded-lg p-4 h-[calc(100vh-2rem)] flex flex-col">
-          <SheetHeader className="mb-3 border-b pb-3">
-            <SheetTitle>Audit Trail Detail</SheetTitle>
-          </SheetHeader>
-
-          <SheetBody className="flex-1 overflow-hidden">
-            <ScrollArea className="h-full pr-4">
-              {isDetailLoading ? (
-                <div className="space-y-4">
-                  <Skeleton className="h-6 w-full" />
-                  <Skeleton className="h-6 w-full" />
-                  <Skeleton className="h-40 w-full" />
-                </div>
-              ) : detailData ? (
-                <div className="space-y-4">
-                  <div className="grid grid-cols-2 gap-x-4 gap-y-3">
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">ID</div>
-                      <div className="text-sm">{detailData.audit_id}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">User</div>
-                      <div className="text-sm">{detailData.actor?.full_name || detailData.actor?.username}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">Operation</div>
-                      <div className="text-sm uppercase">{detailData.operation || '—'}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">Resource</div>
-                      <div className="text-sm">{detailData.resource_type || '—'}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">Table</div>
-                      <div className="text-sm">{detailData.table || '—'}</div>
-                    </div>
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">Timestamp</div>
-                      <div className="text-sm">
-                        {format(new Date(detailData.timestamp), 'MMM dd, yyyy HH:mm:ss')}
+                          Apply
+                        </Button>
                       </div>
-                    </div>
-                  </div>
+                    </PopoverContent>
+                  </Popover>
 
-                  {detailData.linked_job && (
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">Job</div>
-                      <div className="text-sm">
-                        {detailData.linked_job.job_number} – {detailData.linked_job.name}
-                      </div>
-                    </div>
-                  )}
-                  {detailData.linked_fab && (
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">FAB</div>
-                      <div className="text-sm">
-                        #{detailData.linked_fab.id} ({detailData.linked_fab.fab_type})
-                      </div>
-                    </div>
-                  )}
+                  <label className="flex h-[34px] cursor-pointer items-center gap-2 text-sm text-secondary-foreground">
+                    <Checkbox
+                      checked={filters.includeRequests}
+                      onCheckedChange={(checked) => setFilter('includeRequests', checked === true)}
+                    />
+                    Include the request log
+                  </label>
 
-                  <div>
-                    <div className="text-xs text-muted-foreground font-medium">Message</div>
-                    <div className="text-sm">{detailData.message || '—'}</div>
-                  </div>
-                  <div>
-                    <div className="text-xs text-muted-foreground font-medium">Summary</div>
-                    <div className="text-sm">{detailData.summary?.did_what || '—'}</div>
-                  </div>
-
-                  {detailData.request?.path && (
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">Path</div>
-                      <code className="text-xs bg-accent p-1 rounded block break-all">
-                        {detailData.request.path}
-                      </code>
-                    </div>
-                  )}
-
-                  {detailData.manipulated_data?.old_values && (
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">Old Data</div>
-                      <pre className="mt-1 p-2 bg-accent rounded text-xs overflow-auto max-h-40">
-                        {JSON.stringify(detailData.manipulated_data.old_values, null, 2)}
-                      </pre>
-                    </div>
-                  )}
-                  {detailData.manipulated_data?.new_values && (
-                    <div>
-                      <div className="text-xs text-muted-foreground font-medium">New Data</div>
-                      <pre className="mt-1 p-2 bg-accent rounded text-xs overflow-auto max-h-40">
-                        {JSON.stringify(detailData.manipulated_data.new_values, null, 2)}
-                      </pre>
-                    </div>
+                  {filterCount > 0 && (
+                    <Button variant="ghost" size="sm" onClick={clearFilters} className="h-[34px]">
+                      <X className="h-4 w-4" />
+                      Clear filters
+                    </Button>
                   )}
                 </div>
-              ) : (
-                <div className="text-center py-4 text-red-500">Failed to load audit detail.</div>
-              )}
-            </ScrollArea>
-          </SheetBody>
-
-          <SheetFooter className="flex justify-end gap-3 pt-4 border-t">
-            <Button
-              type="button"
-              variant="outline"
-              onClick={() => setIsDetailOpen(false)}
-            >
-              Close
-            </Button>
-          </SheetFooter>
-        </SheetContent>
-      </Sheet>
+              </CardHeading>
+              <CardToolbar>
+                <span className="text-sm text-muted-foreground whitespace-nowrap">
+                  {total.toLocaleString()} {total === 1 ? 'entry' : 'entries'}
+                </span>
+                <Button variant="outline" onClick={handleExport} disabled={isExporting || total === 0} className="h-[34px]">
+                  <Download className="h-4 w-4" />
+                  {isExporting ? 'Preparing…' : 'Export CSV'}
+                </Button>
+              </CardToolbar>
+            </CardHeader>
+            <CardTable>
+              <ScrollArea className="[&>[data-radix-scroll-area-viewport]]:max-h-[calc(100vh-290px)] [&>[data-radix-scroll-area-viewport]]:pb-4">
+                <DataGridTable />
+                <ScrollBar orientation="horizontal" className="h-3 bg-scrollbar-track" />
+              </ScrollArea>
+            </CardTable>
+            <CardFooter>
+              <DataGridPagination />
+            </CardFooter>
+          </Card>
+          {records.some((record) => record.department_is_current) && (
+            <p className="mt-2 text-xs text-muted-foreground">
+              * No department was saved with this entry, so the department the person works in today is shown.
+            </p>
+          )}
+        </DataGrid>
+      )}
     </div>
   );
 }

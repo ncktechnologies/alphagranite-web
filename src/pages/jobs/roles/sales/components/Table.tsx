@@ -34,6 +34,7 @@ import { DataGridExportMenu } from '@/components/ui/data-grid-export';
 import type { AllPagesExport } from '@/lib/download-export';
 import { isServerSortable, type SortKeys } from '@/lib/table-export';
 import { useGetFabTypesQuery, useToggleFabOnHoldMutation } from '@/store/api/job';
+import { useHoldReasonPrompt } from '@/hooks/use-hold-reason-prompt';
 import { Switch } from '@/components/ui/switch';
 import { useNavigate, Link } from 'react-router-dom';
 import { JOB_STAGES, STAGE_DISPLAY_MAP, STAGE_ORDER, getStageDisplayName } from '@/hooks/use-job-stage';
@@ -190,6 +191,7 @@ export const JobSalesTable = ({
 
     const navigate = useNavigate();
     const [toggleFabOnHold] = useToggleFabOnHoldMutation();
+    const { askHoldReason, holdReasonDialog } = useHoldReasonPrompt();
 
     const pagination = tableState?.pagination ?? localPagination;
     const setPagination = tableState?.setPagination ?? setLocalPagination;
@@ -1398,13 +1400,15 @@ export const JobSalesTable = ({
                             disabled={isDisabled}
                             onCheckedChange={async (checked) => {
                                 if (isDisabled) return;
+                                const hold = await askHoldReason(fabId, checked);
+                                if (!hold.confirmed) return;
                                 const newStatusId = checked ? 0 : 1;
                                 const fabIdStr = row.original.fab_id;
                                 setOptimisticUpdates(prev => ({ ...prev, [fabIdStr]: newStatusId }));
                                 setLoadingStates(prev => ({ ...prev, [fabId]: true }));
                                 setSuppressParentRefresh(true);
                                 try {
-                                    await toggleFabOnHold({ fab_id: fabId, on_hold: checked }).unwrap();
+                                    await toggleFabOnHold({ fab_id: fabId, on_hold: checked, reason: hold.reason }).unwrap();
                                     setTimeout(() => {
                                         setSuppressParentRefresh(false);
                                         setOptimisticUpdates(prev => { const s = { ...prev }; delete s[fabIdStr]; return s; });
@@ -1713,6 +1717,7 @@ export const JobSalesTable = ({
                 <CardFooter>
                     <DataGridPagination />
                 </CardFooter>
+                {holdReasonDialog}
             </Card>
         </DataGrid>
     );
