@@ -119,6 +119,12 @@ export const FAB_LIST_TABLES = {
     columns: ['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'cnc_notes', 'cnc_operator', 'timer_status', 'cnc_ln_ft'],
     sortKeys: { ...FAB_SORT_KEYS, cnc_ln_ft: 'cnc_linft' },
   },
+  slabSmith: {
+    list: 'slabsmith',
+    path: '/stages/slabsmith/pending',
+    columns: ['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'slabsmith_completed', 'slabsmith_notes', 'slabsmith_operator', 'timer_status', 'slabsmith_clock_complete'],
+    sortKeys: FAB_SORT_KEYS,
+  },
   installToSchedule: {
     list: 'install_to_schedule',
     path: '/fabs/shop-est-completion',
