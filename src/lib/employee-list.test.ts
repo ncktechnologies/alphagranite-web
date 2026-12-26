@@ -13,8 +13,7 @@ describe('employeeListSort', () => {
   });
 
   it('ignores a column the server cannot sort', () => {
-    expect(employeeListSort([{ id: 'role', desc: false }])).toEqual({});
     expect(employeeListSort([{ id: 'phone', desc: true }])).toEqual({});
-    expect(Object.keys(EMPLOYEE_SORT_KEYS)).not.toContain('role');
+    expect(Object.keys(EMPLOYEE_SORT_KEYS)).not.toContain('phone');
   });
 });

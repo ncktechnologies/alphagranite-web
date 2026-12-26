@@ -20,6 +20,10 @@ export const pageSizePreferenceKey = (tableId: string) =>
 /** The salesperson SCT is filtered by when the page is opened. */
 export const SCT_SALES_PERSON_PREFERENCE = 'sct.sales_person';
 
+/** The filters View All Fabs and Manage Jobs open with. */
+export const VIEW_ALL_FABS_VIEW_PREFERENCE = 'view-all-fabs.view';
+export const MANAGE_JOBS_VIEW_PREFERENCE = 'manage-jobs.view';
+
 /** A saved page size, or null when nothing usable is saved. */
 export function parsePageSizePreference(value: unknown, sizes: number[] = PAGE_SIZES): number | null {
   const size = typeof value === 'string' && value.trim() !== '' ? Number(value) : value;

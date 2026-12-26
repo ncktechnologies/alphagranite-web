@@ -113,6 +113,38 @@ export const FAB_LIST_TABLES = {
       pieces: 'pieces',
     },
   },
+  shopStatus: {
+    list: 'shop_status',
+    // Shop Status shows every column its table defines. Each FAB is followed by its shop plans.
+    columns: ['estimated_completion_date', 'cut_date_scheduled', 'install_date', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'cut', 'wj', 'edging', 'miter', 'cnc', 'handwork', 'percent_complete', 'fab_type', 'pieces'],
+    // Days stay together: these sort within each day, and the completion date sets the direction of the days.
+    sortKeys: {
+      estimated_completion_date: 'shop_est_completion_date',
+      cut_date_scheduled: 'shop_date_schedule',
+      install_date: 'install_date',
+      fab_id: 'fab_id',
+      job_no: 'job_no',
+      total_sq_ft: 'total_sq_ft',
+      fab_type: 'fab_type',
+      pieces: 'pieces',
+    },
+  },
+  shopResurfacing: {
+    list: 'resurfacing_status',
+    path: '/resurface-schedule',
+    // The shop's Resurfacing Status shows every column its table defines.
+    columns: ['shop_est_completion_date', 'shop_cut_date_scheduled', 'shop_office_date_scheduled', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'pieces', 'total_sq_ft', 'resurfacing_notes', 'shop_fab_notes'],
+    sortKeys: {
+      shop_est_completion_date: 'shop_est_date',
+      shop_cut_date_scheduled: 'plan_date',
+      shop_office_date_scheduled: 'shop_date_schedule',
+      fab_type: 'fab_type',
+      fab_id: 'fab_id',
+      job_no: 'job_no',
+      pieces: 'pieces',
+      total_sq_ft: 'total_sq_ft',
+    },
+  },
   cnc: {
     list: 'cnc',
     path: '/fabs/cnc-widget',

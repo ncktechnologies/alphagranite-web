@@ -14,11 +14,13 @@ import {
 } from '@/lib/table-export';
 
 const env = (import.meta as unknown as { env?: Record<string, string | undefined> }).env;
-const API_BASE = `${env?.VITE_ALPHA_GRANITE_BASE_URL || ''}/api/v1`;
+const SERVER = env?.VITE_ALPHA_GRANITE_BASE_URL || '';
 
 export interface AllPagesExport {
   /** The list endpoint under /api/v1, e.g. "/fabs". */
   path: string;
+  /** For the few endpoints that are not under /api/v1, e.g. "/employees". */
+  atServerRoot?: boolean;
   /** The params the list on screen was loaded with (filters, search, sort). */
   params?: Record<string, unknown>;
   /** Anything the export needs on top, e.g. which table is exporting. */
@@ -67,7 +69,7 @@ export async function downloadAllPagesCsv(
   const params = toServerPayload(exportAllParams(request.params, columns, request.extra));
   const toastId = toast.loading('Preparing the export of all pages…');
   try {
-    const response = await getFile(exportUrl(API_BASE, request.path, params));
+    const response = await getFile(exportUrl(request.atServerRoot ? SERVER : `${SERVER}/api/v1`, request.path, params));
     const rows = rowCountLabel(headerValue(response.headers, 'X-Export-Row-Count'));
     saveBlob(response.data, filenameFromDisposition(headerValue(response.headers, 'Content-Disposition'), filename));
     toast.success(rows ? `Exported ${rows}.` : 'Export complete.', { id: toastId });

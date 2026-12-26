@@ -92,7 +92,8 @@ export function exportRowsOf<T>(
   table: Pick<Table<T>, "getRowModel" | "getFilteredRowModel" | "getPrePaginationRowModel">,
   { currentPageOnly = false, inShownOrder = false }: Pick<ExportOptions<T>, "currentPageOnly" | "inShownOrder"> = {},
 ): Row<T>[] {
-  if (currentPageOnly) return flattenRows(table.getRowModel().rows);
+  // Rows opened on screen are in the row model next to their parent: flattenRows adds them, so start from the parents.
+  if (currentPageOnly) return flattenRows(table.getRowModel().rows.filter((row) => !row.depth));
   // Before paging the rows are filtered and sorted; the filtered model alone is not sorted.
   return flattenRows((inShownOrder ? table.getPrePaginationRowModel() : table.getFilteredRowModel()).rows);
 }
