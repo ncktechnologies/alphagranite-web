@@ -3,6 +3,7 @@
 import { useNavigate } from "react-router";
 import { useAllPermissions, useIsSuperAdmin } from "@/hooks/use-permission";
 import { hasReadPermissionForKey } from "@/lib/permission";
+import { useCustomReportsAccess } from "@/features/custom-reports"; // custom reports (M7)
 
 const REPORTS = [
     { title: 'Completion Report', path: '/report/daily-completion', permissionKey: 'completion_report' },
@@ -47,10 +48,12 @@ export function ReportsPage() {
     const navigate = useNavigate();
     const permissions = useAllPermissions();
     const isSuperAdmin = useIsSuperAdmin();
+    const customReports = useCustomReportsAccess(); // custom reports (M7)
 
     // Filter reports by permission and sort alphabetically by title
     const visibleReports = REPORTS
         .filter(report => hasReadPermissionForKey(report.permissionKey, permissions, isSuperAdmin))
+        .concat(customReports.show ? [{ title: 'Custom Reports', path: '/report/custom', permissionKey: 'custom_reports' }] : []) // custom reports (M7)
         .sort((a, b) => a.title.localeCompare(b.title));
 
     if (visibleReports.length === 0) {
