@@ -1,13 +1,14 @@
 import { describe, expect, it } from 'vitest';
 import {
-  columnGroups, csvFileName, describeFilter, errorText, filterProblem, formatValue, hasUnfinishedFilters, inputKind,
-  newDefinition, newFilter, OPERATOR_LABELS, toggleColumn, usableDefinition, withOperator, withoutUnknownColumns,
+  columnGroups, csvFileName, describeFilter, errorText, filterProblem, formatValue, inputKind,
+  newDefinition, newFilter, OPERATOR_LABELS, toggleColumn, withOperator,
 } from './definition';
-import type { CatalogColumn, CatalogDataset, ColumnType, ReportDefinition } from './types';
+import { unfinished, usableDefinition, withoutUnknownColumns } from './summary';
+import type { CatalogColumn, CatalogDataset, ColumnType, Period, ReportDefinition } from './types';
 
-const column = (key: string, type: ColumnType, group = 'FAB'): CatalogColumn => ({ key, label: key, type, group, link: null });
+const column = (key: string, type: ColumnType, group = 'FAB'): CatalogColumn => ({ key, label: key, type, group, link: null, adds_up: false });
 const dataset: CatalogDataset = {
-  key: 'fabs', label: 'FABs', description: '', default_columns: ['fab_id', 'revenue', 'account'],
+  key: 'fabs', label: 'FABs', description: '', group: 'Work', default_filters: [], period_column: null, default_columns: ['fab_id', 'revenue', 'account'],
   columns: [column('fab_id', 'number'), column('account', 'choice', 'Job'), column('shop_date', 'date', 'Dates'), column('total_sqft', 'number')],
 };
 // The same lists as OPERATORS in the API's service.py.
@@ -16,10 +17,11 @@ const operators: Record<ColumnType, string[]> = {
   choice: ['in', 'not_in', 'is_empty', 'is_not_empty'],
   number: ['equals', 'gte', 'lte', 'between', 'is_empty', 'is_not_empty'],
   money: ['equals', 'gte', 'lte', 'between', 'is_empty', 'is_not_empty'],
-  date: ['between', 'on', 'on_or_after', 'on_or_before', 'today', 'this_week', 'this_month', 'last_month', 'this_year', 'last_days', 'next_days', 'is_empty', 'is_not_empty'],
+  percent: ['equals', 'gte', 'lte', 'between', 'is_empty', 'is_not_empty'],
+  date: ['between', 'on', 'on_or_after', 'on_or_before', 'today', 'this_week', 'last_week', 'this_month', 'last_month', 'this_year', 'last_year', 'last_days', 'next_days', 'is_empty', 'is_not_empty'],
   yes_no: ['is_yes', 'is_no'],
 };
-const definition = (change: Partial<ReportDefinition> = {}): ReportDefinition => ({ dataset: 'fabs', columns: ['fab_id', 'account'], filters: [], sort: null, ...change });
+const definition = (change: Partial<ReportDefinition> = {}): ReportDefinition => ({ dataset: 'fabs', columns: ['fab_id', 'account'], filters: [], sort: null, group_by: [], measures: [], calculations: [], totals: false, chart: null, ...change });
 
 describe('building a report', () => {
   it('starts with the default columns the user may see', () => {
@@ -86,7 +88,7 @@ describe('filters', () => {
         { column: 'account', operator: 'is_empty', value: ['left over'] },
       ],
     });
-    expect(hasUnfinishedFilters(draft, dataset)).toBe(true);
+    expect(unfinished(draft, dataset, 'list')).toMatch(/filters/);
     expect(usableDefinition(draft, dataset).filters).toEqual([
       { column: 'total_sqft', operator: 'between', value: 10, value_to: 20.5 },
       { column: 'account', operator: 'is_empty', value: null, value_to: null },
@@ -113,6 +115,14 @@ describe('display', () => {
     expect(formatValue({ key: 'revenue', type: 'money' }, 0)).toBe('$0.00');
     expect(formatValue({ key: 'on_hold', type: 'yes_no' }, false)).toBe('No');
     expect(formatValue({ key: 'account', type: 'choice' }, null)).toBe('-');
+    expect(formatValue({ key: 'gp_percent', type: 'percent' }, 41.256)).toBe('41.26%');
+    expect(formatValue({ key: 'report_year', type: 'number' }, 2026)).toBe('2026');
+    expect(formatValue({ key: 'value_count_fab_id', type: 'number' }, 2026)).toBe('2,026');
+  });
+
+  it('names the period of a grouped date', () => {
+    const show = (by: Period) => formatValue({ key: 'group_date', type: 'date', by }, '2026-10-01');
+    expect([show('day'), show('month'), show('quarter'), show('year')]).toEqual(['Oct 01, 2026', 'Oct 2026', 'Q4 2026', '2026']);
   });
 
   it("shows the API's words for an error", () => {

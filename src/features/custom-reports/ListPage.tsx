@@ -9,6 +9,7 @@ import { Toolbar, ToolbarActions, ToolbarHeading } from '@/layouts/demo1/compone
 import { CustomReportsGate, Notice, PageSkeleton } from './access';
 import { useGetCustomReportsQuery } from './api';
 import { DeleteReportButton } from './DeleteReportButton';
+import { HelpButton } from './HelpButton';
 import { formatDay } from './definition';
 import { CUSTOM_REPORTS_PATH } from './paths';
 import type { SavedReport } from './types';
@@ -68,15 +69,16 @@ function Lists() {
   return (
     <Container className="border-t pt-6">
       <Toolbar>
-        <ToolbarHeading title="Custom Reports" description="Build a report from the columns and filters you need, save it and share it." />
+        <ToolbarHeading title="Custom Reports" description="Start from one of the current reports or from nothing, change what you need, save it and share it." />
         <ToolbarActions>
           <BackButton fallbackUrl="/report" />
-          {canBuild && <Button onClick={() => navigate(`${CUSTOM_REPORTS_PATH}/new`)}><Plus /> New report</Button>}
+          <HelpButton />
+          {canBuild && <Button onClick={() => navigate(`${CUSTOM_REPORTS_PATH}/start`)}><Plus /> New report</Button>}
         </ToolbarActions>
       </Toolbar>
       <div className="space-y-5">
         {canBuild && (
-          <ReportList title="My reports" canBuild reports={reports.filter((report) => report.is_mine)} empty="You have no saved reports yet. Choose New report to build one." />
+          <ReportList title="My reports" canBuild reports={reports.filter((report) => report.is_mine)} empty="You have no saved reports yet. Choose New report to build one, or Help to see how it works." />
         )}
         <ReportList title="Shared with me" canBuild={canBuild} reports={reports.filter((report) => !report.is_mine)} empty="No reports are shared with you yet." />
       </div>
