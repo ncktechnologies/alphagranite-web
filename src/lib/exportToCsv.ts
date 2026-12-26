@@ -12,6 +12,11 @@ interface ExportOptions<T> {
    * in the order they were loaded.
    */
   inShownOrder?: boolean;
+  /**
+   * Export these records instead of the table's own rows, with the table's columns and
+   * formats. For a table that is given one page of a list the browser holds in full.
+   */
+  data?: T[];
   formatters?: Record<string, ValueFormatter<T>>;
 }
 
@@ -92,19 +97,37 @@ export function exportRowsOf<T>(
   return flattenRows((inShownOrder ? table.getPrePaginationRowModel() : table.getFilteredRowModel()).rows);
 }
 
-export function exportTableToCSV<T extends Record<string, any>>(
+type TableRecord = Record<string, any>;
+
+/** One exported record: the row's data and how to read a column's value from it. */
+interface ExportRecord<T> {
+  original: T;
+  valueOf: (column: Column<T, unknown>) => unknown;
+}
+
+function exportRecordsOf<T>(table: Table<T>, options?: ExportOptions<T>): ExportRecord<T>[] {
+  if (options?.data) {
+    return options.data.map((original, index) => ({
+      original,
+      valueOf: (column) => column.accessorFn?.(original, index),
+    }));
+  }
+  return exportRowsOf(table, options).map((row) => ({
+    original: row.original,
+    valueOf: (column) => row.getValue(column.id),
+  }));
+}
+
+/** The CSV a table exports: headings and one line of cells per row; null when there is nothing to export. */
+export function tableCsv<T extends TableRecord>(
   table: Table<T>,
-  filename: string,
   options?: ExportOptions<T>
-) {
+): { headers: string[]; rows: string[][] } | null {
   const { formatters = {} } = options || {};
 
-  const rows = exportRowsOf(table, options);
+  const rows = exportRecordsOf(table, options);
 
-  if (!rows || rows.length === 0) {
-    toast.warning("No data to export");
-    return;
-  }
+  if (!rows || rows.length === 0) return null;
 
   const visibleColumns = table
     .getAllLeafColumns()
@@ -117,7 +140,7 @@ export function exportTableToCSV<T extends Record<string, any>>(
     visibleColumns.map((col) => {
       let raw: unknown;
       try {
-        raw = row.getValue(col.id);
+        raw = row.valueOf(col);
         const metaFormat = col.columnDef.meta?.format as ValueFormatter<T> | undefined;
         if (metaFormat) return metaFormat(raw, row.original);
         if (formatters[col.id]) return formatters[col.id](raw, row.original);
@@ -135,5 +158,18 @@ export function exportTableToCSV<T extends Record<string, any>>(
   const keep = visibleColumns.map((_, i) => titles[i] !== "" || csvRows.some((cells) => cells[i] !== ""));
   const headers = visibleColumns.map((col, i) => titles[i] || col.id.toUpperCase()).filter((_, i) => keep[i]);
 
-  downloadCSV(headers, csvRows.map((cells) => cells.filter((_, i) => keep[i])), filename);
+  return { headers, rows: csvRows.map((cells) => cells.filter((_, i) => keep[i])) };
+}
+
+export function exportTableToCSV<T extends TableRecord>(
+  table: Table<T>,
+  filename: string,
+  options?: ExportOptions<T>
+) {
+  const csv = tableCsv(table, options);
+  if (!csv) {
+    toast.warning("No data to export");
+    return;
+  }
+  downloadCSV(csv.headers, csv.rows, filename);
 }

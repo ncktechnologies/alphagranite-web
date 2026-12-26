@@ -15,7 +15,8 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { allRowsForExport, pageOf, sortRows } from '@/lib/whole-list';
 import { isIdentifierKey } from '@/lib/identifier-fields';
 import { cn } from '@/lib/utils';
 import { UpdateDailyInstallModal } from './component/DailyMonthlyInstall';
@@ -146,11 +147,9 @@ export function DailyInstallCompletionReport() {
     }, [filteredEntries]);
 
     // ─── Sliced data for current page ────────────────────────────────────
-    const slicedEntries = useMemo(() => {
-        const start = pagination.pageIndex * pagination.pageSize;
-        const end = start + pagination.pageSize;
-        return filteredEntries.slice(start, end);
-    }, [filteredEntries, pagination.pageIndex, pagination.pageSize]);
+    // The whole list in the order of the sorted column; the table shows one page of it.
+    const sortedRows = useMemo(() => sortRows(filteredEntries, sorting), [filteredEntries, sorting]);
+    const slicedEntries = useMemo(() => pageOf(sortedRows, pagination), [sortedRows, pagination]);
 
     // ─── Prepend total row to detail table ──────────────────────────────
     const displayRows = useMemo(() => {
@@ -374,16 +373,24 @@ export function DailyInstallCompletionReport() {
     ], []);
 
     // ─── React Table for detail entries ──────────────────────────────────
+    // Export CSV > All pages: every row in the order shown, under the totals row.
+    const allRows = useMemo(() => allRowsForExport(displayRows, sortedRows), [displayRows, sortedRows]);
+
     const detailTable = useReactTable({
         columns: detailColumns,
         data: displayRows,
         getRowId: (row) => row._isTotalRow ? 'total' : String(row.fab_id || row.install_date),
         state: { pagination, sorting },
         onPaginationChange: setPagination,
-        onSortingChange: setSorting,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            setPagination((current) => ({ ...current, pageIndex: 0 }));
+        },
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         manualPagination: true,
+        // The whole list is sorted before the page is cut from it (sortedRows).
+        manualSorting: true,
         pageCount: Math.ceil(filteredEntries.length / pagination.pageSize),
         enableColumnResizing: true,
         columnResizeMode: 'onEnd',
@@ -608,9 +615,7 @@ export function DailyInstallCompletionReport() {
                                 </div>
                             </div>
 
-                            <Button variant="outline" className="h-[34px]" onClick={() => exportTableToCSV(detailTable, 'daily-install-details')}>
-                                Export CSV
-                            </Button>
+                            <DataGridExportMenu table={detailTable} filename="daily-install-details" allRows={allRows} totalRows={filteredEntries.length} className="h-[34px]" />
                         </CardToolbar>
                     </CardHeader>
                     <CardTable>

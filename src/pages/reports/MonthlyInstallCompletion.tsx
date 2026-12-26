@@ -16,7 +16,8 @@ import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { allRowsForExport, pageOf, sortRows } from '@/lib/whole-list';
 import { isIdentifierKey } from '@/lib/identifier-fields';
 import { cn } from '@/lib/utils';
 import { UpdateMonthlyInstallModal } from './component/MonthlyInstallModal';
@@ -160,11 +161,9 @@ export function MonthlyInstallCompletionReport() {
     }, [filteredRows]);
 
     // ─── Sliced data for current page ───────────────────────────────────────
-    const slicedData = useMemo(() => {
-        const start = pagination.pageIndex * pagination.pageSize;
-        const end = start + pagination.pageSize;
-        return filteredRows.slice(start, end);
-    }, [filteredRows, pagination.pageIndex, pagination.pageSize]);
+    // The whole list in the order of the sorted column; the table shows one page of it.
+    const sortedRows = useMemo(() => sortRows(filteredRows, sorting), [filteredRows, sorting]);
+    const slicedData = useMemo(() => pageOf(sortedRows, pagination), [sortedRows, pagination]);
 
     // ─── Prepend total row ──────────────────────────────────────────────────
     const displayRows = useMemo(() => {
@@ -362,16 +361,24 @@ export function MonthlyInstallCompletionReport() {
         return finalCols;
     }, [displayRows, rawRows, isSuperAdmin]);
 
+    // Export CSV > All pages: every row in the order shown, under the totals row.
+    const allRows = useMemo(() => allRowsForExport(displayRows, sortedRows), [displayRows, sortedRows]);
+
     const table = useReactTable({
         columns,
         data: displayRows,
         getRowId: (row) => row._isTotalRow ? 'total' : String(row.fab_id || row.install_date),
         state: { pagination, sorting },
         onPaginationChange: setPagination,
-        onSortingChange: setSorting,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            setPagination((current) => ({ ...current, pageIndex: 0 }));
+        },
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         manualPagination: true,
+        // The whole list is sorted before the page is cut from it (sortedRows).
+        manualSorting: true,
         pageCount: Math.ceil(filteredRows.length / pagination.pageSize),
         enableColumnResizing: true,
         columnResizeMode: 'onEnd',
@@ -535,9 +542,7 @@ export function MonthlyInstallCompletionReport() {
                                 </div>
                             </div>
 
-                            <Button variant="outline" onClick={() => exportTableToCSV(table, `monthly-install-${year}-${month}`)} className="h-[34px]">
-                                Export CSV
-                            </Button>
+                            <DataGridExportMenu table={table} filename={`monthly-install-${year}-${month}`} allRows={allRows} totalRows={filteredRows.length} className="h-[34px]" />
                         </CardToolbar>
                     </CardHeader>
                     <CardTable>
