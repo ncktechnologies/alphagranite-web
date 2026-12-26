@@ -124,6 +124,8 @@ export const ROUTE_TITLES: RouteTitleRule[] = [
   // Reports
   { path: '/report', page: 'Reports' },
   { path: '/report/custom', page: 'Custom Reports' }, // custom reports (M7)
+  { path: '/report/custom/help', page: 'Custom Reports Help' }, // custom reports (M7)
+  { path: '/report/custom/start', page: 'New Custom Report' }, // custom reports (M7)
   { path: '/report/custom/new', page: 'New Custom Report' }, // custom reports (M7)
   { path: '/report/custom/:reportId', page: 'Custom Report' }, // custom reports (M7)
   { path: '/report/custom/:reportId/edit', page: 'Edit Custom Report' }, // custom reports (M7)

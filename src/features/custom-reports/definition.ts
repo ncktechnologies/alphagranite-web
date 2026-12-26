@@ -3,6 +3,7 @@ import type {
   CatalogColumn,
   CatalogDataset,
   ColumnType,
+  Period,
   ReportDefinition,
   ReportFilter,
   ResultColumn,
@@ -27,9 +28,11 @@ export const OPERATOR_LABELS: Record<string, string> = {
   on_or_before: 'is on or before',
   today: 'is today',
   this_week: 'is this week',
+  last_week: 'is last week',
   this_month: 'is this month',
   last_month: 'is last month',
   this_year: 'is this year',
+  last_year: 'is last year',
   last_days: 'is in the last',
   next_days: 'is in the next',
   is_yes: 'is yes',
@@ -43,7 +46,8 @@ export const operatorLabel = (operator: string): string => OPERATOR_LABELS[opera
 export type InputKind = 'none' | 'text' | 'choices' | 'number' | 'number_range' | 'days' | 'date' | 'date_range';
 
 const NO_INPUT = new Set([
-  'is_empty', 'is_not_empty', 'is_yes', 'is_no', 'today', 'this_week', 'this_month', 'last_month', 'this_year',
+  'is_empty', 'is_not_empty', 'is_yes', 'is_no', 'today', 'this_week', 'last_week', 'this_month', 'last_month',
+  'this_year', 'last_year',
 ]);
 
 /** What a filter asks for after its operator. */
@@ -51,14 +55,24 @@ export function inputKind(type: ColumnType, operator: string): InputKind {
   if (NO_INPUT.has(operator)) return 'none';
   if (operator === 'last_days' || operator === 'next_days') return 'days';
   if (type === 'choice') return 'choices';
-  if (type === 'number' || type === 'money') return operator === 'between' ? 'number_range' : 'number';
+  if (type === 'number' || type === 'money' || type === 'percent') return operator === 'between' ? 'number_range' : 'number';
   if (type === 'date') return operator === 'between' ? 'date_range' : 'date';
   return 'text';
 }
 
 export function newDefinition(dataset: CatalogDataset): ReportDefinition {
   const known = new Set(dataset.columns.map((column) => column.key));
-  return { dataset: dataset.key, columns: dataset.default_columns.filter((key) => known.has(key)), filters: [], sort: null };
+  return {
+    dataset: dataset.key,
+    columns: dataset.default_columns.filter((key) => known.has(key)),
+    filters: dataset.default_filters.filter((filter) => known.has(filter.column)),
+    sort: null,
+    group_by: [],
+    measures: [],
+    calculations: [],
+    totals: false,
+    chart: null,
+  };
 }
 
 export function newFilter(column: CatalogColumn, operators: Record<ColumnType, string[]>): ReportFilter {
@@ -120,37 +134,10 @@ const cleanFilter = (filter: ReportFilter, type: ColumnType): ReportFilter => {
 
 const typeOf = (dataset: CatalogDataset, key: string) => dataset.columns.find((column) => column.key === key)?.type;
 
-/** The definition the API gets: filters that aren't filled in yet are left out. */
-export function usableDefinition(definition: ReportDefinition, dataset: CatalogDataset): ReportDefinition {
-  return {
-    ...definition,
-    filters: definition.filters.flatMap((filter) => {
-      const type = typeOf(dataset, filter.column);
-      return type && !filterProblem(filter, type) ? [cleanFilter(filter, type)] : [];
-    }),
-  };
-}
-
-export const hasUnfinishedFilters = (definition: ReportDefinition, dataset: CatalogDataset): boolean =>
-  definition.filters.some((filter) => {
-    const type = typeOf(dataset, filter.column);
-    return !type || filterProblem(filter, type) !== null;
-  });
-
-/** Takes out columns this person can't use, for editing or copying somebody else's report. */
-export function withoutUnknownColumns(
-  definition: ReportDefinition,
-  dataset: CatalogDataset,
-): { definition: ReportDefinition; removed: boolean } {
-  const known = new Set(dataset.columns.map((column) => column.key));
-  const columns = definition.columns.filter((key) => known.has(key));
-  const filters = definition.filters.filter((filter) => known.has(filter.column));
-  const sort = definition.sort && known.has(definition.sort.column) ? definition.sort : null;
-  const removed =
-    columns.length !== definition.columns.length ||
-    filters.length !== definition.filters.length ||
-    sort !== (definition.sort ?? null);
-  return { definition: { ...definition, columns, filters, sort }, removed };
+/** A filter ready for the API, or null while it isn't filled in. */
+export function usableFilter(filter: ReportFilter, dataset: CatalogDataset): ReportFilter | null {
+  const type = typeOf(dataset, filter.column);
+  return type && !filterProblem(filter, type) ? cleanFilter(filter, type) : null;
 }
 
 export function toggleColumn(definition: ReportDefinition, key: string): ReportDefinition {
@@ -164,6 +151,9 @@ export function toggleColumn(definition: ReportDefinition, key: string): ReportD
     sort: definition.sort?.column === key ? null : definition.sort,
   };
 }
+
+/** A list column's number can be a name: an id or a year gets no thousands separator. */
+const isName = (key: string) => !/^(value|calc)_/.test(key) && /(^|_)(id|year)$/.test(key);
 
 /** Columns in the order of their groups, the way the lists show them. */
 export function columnGroups(columns: CatalogColumn[]): { group: string; columns: CatalogColumn[] }[] {
@@ -185,13 +175,22 @@ export function formatDay(value: unknown): string {
 const money = new Intl.NumberFormat('en-US', { style: 'currency', currency: 'USD' });
 const number = new Intl.NumberFormat('en-US', { maximumFractionDigits: 2 });
 
-export function formatValue(column: Pick<ResultColumn, 'key' | 'type'>, value: ResultValue | undefined): string {
+/** A grouped date is the first day of its period: say which period it is. */
+function formatPeriod(day: string, by: Period): string {
+  const [year, month] = [day.slice(0, 4), Number(day.slice(5, 7))];
+  if (by === 'year') return year;
+  if (by === 'quarter') return `Q${Math.ceil(month / 3)} ${year}`;
+  if (by === 'month') return `${MONTHS[month - 1]} ${year}`;
+  return formatDay(day);
+}
+
+export function formatValue(column: Pick<ResultColumn, 'key' | 'type' | 'by'>, value: ResultValue | undefined): string {
   if (column.type === 'yes_no') return value ? 'Yes' : 'No';
   if (value === null || value === undefined || value === '') return '-';
-  if (column.type === 'date') return formatDay(value);
+  if (column.type === 'date') return column.by ? formatPeriod(String(value), column.by) : formatDay(value);
   if (column.type === 'money') return money.format(Number(value));
-  // An id is a name, not an amount: no thousands separator.
-  if (column.type === 'number') return column.key.endsWith('_id') ? String(value) : number.format(Number(value));
+  if (column.type === 'percent') return `${number.format(Number(value))}%`;
+  if (column.type === 'number') return isName(column.key) ? String(value) : number.format(Number(value));
   return String(value);
 }
 
