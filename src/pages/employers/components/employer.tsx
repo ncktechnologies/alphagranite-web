@@ -31,10 +31,11 @@ import { Avatar, AvatarFallback, AvatarImage } from '@/components/ui/avatar';
 import { Search, X, Ellipsis } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { employeeListSort } from '@/lib/employee-list';
 import { Link } from 'react-router';
 import { toAbsoluteUrl } from '@/lib/helpers';
-import { useGetEmployeesQuery, Employee, useDeleteEmployeeMutation } from '@/store/api/employee';
+import { employeeListRequestParams, useGetEmployeesQuery, Employee, useDeleteEmployeeMutation, type EmployeeListParams } from '@/store/api/employee';
 import { useGetDepartmentsQuery } from '@/store/api/department';
 import { useGetRolesQuery } from '@/store/api/role';
 import EmployeeFormSheet from './employeeSheet';
@@ -85,14 +86,22 @@ const Employees = () => {
     const [isSheetOpen, setIsSheetOpen] = useState(false);
 
     // Fetch employees from API with proper server-side pagination
-    const { data: employeesData, isLoading, refetch } = useGetEmployeesQuery({
+    const listParams = useMemo<EmployeeListParams>(() => ({
         skip: pagination.pageIndex * pagination.pageSize,
         limit: pagination.pageSize,
         ...(searchQuery && { search: searchQuery }),
         ...(selectedDepartment !== 'all' && { department_id: parseInt(selectedDepartment) }),
         ...(selectedStatus === 'all' && { status_id: null }),
         ...(selectedStatus !== 'all' && { status_id: parseInt(selectedStatus) }),
-    });
+        // A sorted column is ordered by the server over the whole list; otherwise first name A-Z.
+        ...employeeListSort(sorting),
+    }), [pagination.pageIndex, pagination.pageSize, searchQuery, selectedDepartment, selectedStatus, sorting]);
+    const { data: employeesData, isLoading, refetch } = useGetEmployeesQuery(listParams);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => ({ path: '/employees', params: employeeListRequestParams(listParams) }),
+        [listParams],
+    );
 
     // Fetch departments for filter
     const { data: departmentsData } = useGetDepartmentsQuery();
@@ -118,7 +127,7 @@ const Employees = () => {
     // Reset to first page when filters change
     useEffect(() => {
         setPagination(prev => ({ ...prev, pageIndex: 0 }));
-    }, [searchQuery, selectedDepartment, selectedStatus]);
+    }, [searchQuery, selectedDepartment, selectedStatus, sorting]);
 
     const handleView = (employee: Employee) => {
         setSelectedEmployee(employee);
@@ -256,7 +265,8 @@ const Employees = () => {
                 cell: ({ row }) => (
                     <span className="text-sm text-text truncate block max-w-[120px]">{row.original.role_name ?? 'N/A'}</span>
                 ),
-                enableSorting: true,
+                // The list has no role name for the server to sort by.
+                enableSorting: false,
                 size: 120,
                 meta: { format: (value: string) => value ?? 'N/A' },
             },
@@ -308,6 +318,7 @@ const Employees = () => {
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
         manualPagination: true, // Enable server-side pagination
+        manualSorting: true, // The server sorts the whole list, not just this page
     });
 
     return (
@@ -412,9 +423,12 @@ const Employees = () => {
                         </CardHeading>
                         <CardToolbar>
                             <Can action="read" on="employees">
-                                <Button variant="outline" onClick={(() => exportTableToCSV(table, "employees"))}>
-                                    Export CSV
-                                </Button>
+                                <DataGridExportMenu
+                                    table={table}
+                                    filename="employees"
+                                    allPages={exportAll}
+                                    totalRows={employeesData?.total}
+                                />
                             </Can>
                         </CardToolbar>
                     </CardHeader>

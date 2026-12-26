@@ -77,6 +77,23 @@ export interface EmployeeListParams {
     sort_order?: string;
 }
 
+// The query params of the employees list, shared with the "All pages" CSV export so the
+// file is built from exactly the filters and sort the table was loaded with.
+export function employeeListRequestParams(queryParams: EmployeeListParams): Record<string, unknown> {
+    return {
+        skip: queryParams.skip || 0,
+        limit: queryParams.limit || 100,
+        ...(queryParams.search && { search: queryParams.search }),
+        ...(queryParams.department_id !== undefined && { department_id: queryParams.department_id }),
+        ...(queryParams.status_id === null ? {} : { status_id: queryParams.status_id ?? 1 }),
+        ...(queryParams.role_id !== undefined && { role_id: queryParams.role_id }),
+        ...(queryParams.email && { email: queryParams.email }),
+        ...(queryParams.phone && { phone: queryParams.phone }),
+        ...(queryParams.sort_by && { sort_by: queryParams.sort_by }),
+        ...(queryParams.sort_order && { sort_order: queryParams.sort_order }),
+    };
+}
+
 export interface EmployeeListResponse {
     data: Employee[];
     total: number;
@@ -98,18 +115,7 @@ export const employeeApi = createApi({
                     return {
                         url: "/employees",
                         method: "get",
-                        params: {
-                            skip: queryParams.skip || 0,
-                            limit: queryParams.limit || 100,
-                            ...(queryParams.search && { search: queryParams.search }),
-                            ...(queryParams.department_id !== undefined && { department_id: queryParams.department_id }),
-                            ...(queryParams.status_id === null ? {} : { status_id: queryParams.status_id ?? 1 }),
-                            ...(queryParams.role_id !== undefined && { role_id: queryParams.role_id }),
-                            ...(queryParams.email && { email: queryParams.email }),
-                            ...(queryParams.phone && { phone: queryParams.phone }),
-                            ...(queryParams.sort_by && { sort_by: queryParams.sort_by }),
-                            ...(queryParams.sort_order && { sort_order: queryParams.sort_order }),
-                        }
+                        params: employeeListRequestParams(queryParams),
                     };
                 },
                 transformResponse: (response: any) => response.data || response,
