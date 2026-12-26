@@ -65,7 +65,7 @@ export function FabInformationTab({ fab, fileSources, onFileClick }: FabInformat
   return (
     <div className="space-y-4">
       <Card>
-        <CardHeader className="border-b pb-4">
+        <CardHeader className="border-b py-4">
           <CardHeading>
             <CardTitle>All FAB information</CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
@@ -97,7 +97,7 @@ export function FabInformationTab({ fab, fileSources, onFileClick }: FabInformat
       </Card>
 
       <Card>
-        <CardHeader className="border-b pb-4">
+        <CardHeader className="border-b py-4">
           <CardHeading>
             <CardTitle>Notes by stage</CardTitle>
             <p className="text-sm text-muted-foreground mt-1">
@@ -138,7 +138,7 @@ export function FabInformationTab({ fab, fileSources, onFileClick }: FabInformat
       </Card>
 
       <Card>
-        <CardHeader className="border-b pb-4">
+        <CardHeader className="border-b py-4">
           <CardHeading>
             <CardTitle>
               Files
