@@ -133,6 +133,13 @@ export const FAB_LIST_TABLES = {
     // which the server cannot order by. With no sort the list is already in shop-date order.
     sortKeys: { ...FAB_SORT_KEYS, revenue: 'revenue', gp: 'gp' },
   },
+  costOfStone: {
+    list: 'cost_of_stone',
+    path: '/fabs/cost-of-stone',
+    columns: ['fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'revenue', 'stone_cost'],
+    // ON HOLD and Cost Of Stone read the same on every row of this queue, so they are not sortable.
+    sortKeys: { fab_type: 'fab_type', fab_id: 'fab_id', job_no: 'job_no', total_sq_ft: 'total_sq_ft', revenue: 'revenue' },
+  },
 } satisfies Record<string, FabListTable>;
 
 /** "Export CSV > All pages" for a FAB table: the list's own request plus which table is exporting. */

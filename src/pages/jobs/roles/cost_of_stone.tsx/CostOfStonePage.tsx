@@ -1,7 +1,9 @@
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { format } from 'date-fns';
 import { Container } from '@/components/common/container';
-import { useGetFabsCostOfStoneQuery } from '@/store/api/job';
+import { fabWidgetRequestParams, useGetFabsCostOfStoneQuery } from '@/store/api/job';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
+import { serverSortParams } from '@/lib/table-export';
 import { useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useTableState } from '@/hooks/use-table-state';
 import { useMemo, useState } from 'react';
@@ -82,6 +84,8 @@ const CostOfStonePage = () => {
         const params: any = {
             skip,
             limit: tableState.pagination.pageSize,
+            // A sorted column is ordered by the server over the whole queue; otherwise oldest SCT completion first.
+            ...serverSortParams(tableState.sorting, FAB_LIST_TABLES.costOfStone.sortKeys),
         };
         if (tableState.searchQuery) params.search = tableState.searchQuery;
         if (tableState.searchType) params.type = tableState.searchType;
@@ -106,9 +110,15 @@ const CostOfStonePage = () => {
         tableState.fabTypeFilter,
         tableState.dateFilter,
         tableState.dateRange,
+        tableState.sorting,
     ]);
 
     const { data, refetch, isFetching, currentData } = useGetFabsCostOfStoneQuery(queryParams);
+    // "Export CSV > All pages": the same search, filters and sort as the queue on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.costOfStone, fabWidgetRequestParams(queryParams)),
+        [queryParams],
+    );
     const rawData = data?.data || [];
     const totalRecords = data?.total || 0;
 
@@ -136,7 +146,9 @@ const CostOfStonePage = () => {
                 totalRecords={totalRecords}
                 tableState={tableState}
                 showSalesPersonFilter={false}
-                visibleColumns={['fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'revenue', 'stone_cost']}
+                visibleColumns={FAB_LIST_TABLES.costOfStone.columns}
+                serverSortKeys={FAB_LIST_TABLES.costOfStone.sortKeys}
+                exportAll={exportAll}
                 // 👇 Pass permission props for Add Note and On Hold toggle
                 canAddNote={canAddNote}
                 // canToggleOnHold={canToggleOnHold}
