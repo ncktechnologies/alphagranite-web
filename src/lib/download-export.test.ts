@@ -49,6 +49,15 @@ describe('downloadAllPagesCsv', () => {
     expect(toast.warning).not.toHaveBeenCalled();
   });
 
+  it('asks at the server root for a list that is not under /api/v1', async () => {
+    const { downloadAllPagesCsv } = await import('./download-export');
+    getFile.mockResolvedValue({ data: new Blob(['x']), headers: {} });
+
+    await downloadAllPagesCsv({ path: '/employees', atServerRoot: true }, COLUMNS, 'employees');
+    expect(getFile.mock.calls[0][0]).toMatch(/\/employees\?format=csv/);
+    expect(getFile.mock.calls[0][0]).not.toContain('/api/v1');
+  });
+
   it('names the columns the server left out', async () => {
     const { downloadAllPagesCsv } = await import('./download-export');
     getFile.mockResolvedValue({ data: new Blob(['x']), headers: { 'x-export-skipped-columns': 'notes' } });

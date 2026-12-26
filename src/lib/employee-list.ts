@@ -3,14 +3,14 @@ import { serverSortParams, type SortKeys } from './table-export';
 
 /**
  * Columns of the Employees table the server sorts over the whole list (GET /employees
- * sort_by). ROLE and PHONE NO have their sort control off: the list has no role name to
- * sort by, and phone numbers were never sortable.
+ * sort_by). PHONE NO has its sort control off: phone numbers were never sortable.
  */
 export const EMPLOYEE_SORT_KEYS: SortKeys = {
   hcp_employee_id: 'hcp_employee_id',
   name: 'name',
   email: 'email',
   department: 'department_name',
+  role: 'role_name',
   status: 'status_name',
 };
 
