@@ -4,6 +4,7 @@ import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import { ArrowLeft, Camera, Plus } from 'lucide-react';
 import { Button } from '@/components/ui/button';
+import { useWake } from '@/hooks/use-live-timer';
 import { OperatorTimerComponent } from '../operator/components/TimerComponent';
 import {
     useGetTemplaterTimerStateQuery,
@@ -64,6 +65,9 @@ export function TemplaterTimerPage() {
         }
     );
     const [deleteJobMedia, { isLoading: isDeleting }] = useDeleteJobMediaMutation();
+
+    // Back from sleep or the background: ask the server for the timer again (R24).
+    useWake(() => { refetch(); }, !shouldSkip);
 
 
     const [startTimer] = useStartTemplaterTimerMutation();

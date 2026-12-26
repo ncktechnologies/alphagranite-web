@@ -23,6 +23,7 @@ import {
     useGetShopPlanTimerHistoryQuery as useShopPlanTimerHistory,
 } from '@/store/api/shopCutPlanning';
 import { useDeleteFileMutation, useGetFabByIdQuery } from '@/store/api/job';
+import { useWake } from '@/hooks/use-live-timer';
 import { Dialog, DialogContent, DialogHeader, DialogTitle } from '@/components/ui/dialog';
 import { OperatorMediaUpload } from './components/OperatorMediaUpload';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
@@ -43,6 +44,7 @@ import { SCTTimer } from '@/pages/jobs/roles/back-to-sales/components/SCTTimer';
 import { safeFormatDate } from '../shop/components/statusDetails';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import RevisionDetailsPage from '../jobs/roles/revisiondraft/Revisiondetails';
+import { SHOP_REVISION_TYPE_OPTIONS } from '@/lib/report-corrections';
 
 // Helper for status display
 const getStatusInfo = (statusId: number | undefined, t: any) => {
@@ -258,6 +260,9 @@ export function OperatorTaskDetails() {
         );
 
     const [manageTimer] = useShopPlanTimerAction();
+
+    // Back from sleep or the background: ask the server for the timer again (R24).
+    useWake(() => { refetchTimer(); }, !!planId);
 
     useEffect(() => {
         if (timerData) {
@@ -948,9 +953,9 @@ export function OperatorTaskDetails() {
                                 <SelectValue placeholder="Select revision type" />
                             </SelectTrigger>
                             <SelectContent>
-                                <SelectItem value="Final Programming">Final Programming</SelectItem>
-                                <SelectItem value="CNC Programming">CNC Programming</SelectItem>
-                                <SelectItem value="Material Issue">Material Issue</SelectItem>
+                                {SHOP_REVISION_TYPE_OPTIONS.map((option) => (
+                                    <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                                ))}
                             </SelectContent>
                         </Select>
                         <Textarea

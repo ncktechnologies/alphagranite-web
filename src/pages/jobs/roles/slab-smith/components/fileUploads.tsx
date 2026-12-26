@@ -31,6 +31,7 @@ import { cn } from '@/lib/utils';
 import { Card, CardContent, CardHeader, CardTitle } from '@/components/ui/card';
 import { useAddFilesToSlabSmithMutation } from '@/store/api/job';
 import { FileThumbnail } from '@/components/file-list/FileThumbnail';
+import { MAX_UPLOAD_SIZE_BYTES } from '@/lib/upload-limits';
 
 interface FileUploadItem extends FileWithPreview {
   progress: number;
@@ -54,7 +55,7 @@ interface UploadDocumentsProps {
 }
 
 export function UploadDocuments({
-  maxSize = 50 * 1024 * 1024,
+  maxSize = MAX_UPLOAD_SIZE_BYTES,
   accept = '*',
   onFilesChange,
   onFileClick,
