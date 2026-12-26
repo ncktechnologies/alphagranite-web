@@ -8,6 +8,7 @@ import { toast } from 'sonner';
 import { BackButton } from '@/components/common/BackButton';
 import { Container } from '@/components/common/container';
 import { ReportChart } from '@/components/reports/ReportChart';
+import { OpenListBar } from '@/components/reports/ReportDrill';
 import { ReportStatWidget } from '@/components/reports/ReportStatWidget';
 import { Button } from '@/components/ui/button';
 import { DataGridColumnHeader } from '@/components/ui/data-grid-column-header';
@@ -510,6 +511,13 @@ export function SlaDelays() {
           isLoading={loading}
         />
       </div>
+
+      <OpenListBar
+        drill={level !== 'fab' && includeOnTime ? report?.summary_drills?.fabs_measured : report?.summary_drills?.fabs_breached}
+        text={level !== 'fab' && includeOnTime ? 'checked' : 'over SLA'}
+        search={search}
+        jobsFirst={level === 'job'}
+      />
 
       {report?.truncated && (
         <p className="mb-3 rounded-md border border-amber-300 bg-amber-50 px-3 py-2 text-sm text-amber-900 dark:border-amber-800 dark:bg-amber-950 dark:text-amber-200">

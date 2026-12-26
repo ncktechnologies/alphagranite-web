@@ -16,9 +16,12 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { exportTableToCSV } from '@/lib/exportToCsv';
 import { cn } from '@/lib/utils';
 import { formatStage } from './OwnerOverview';
-import { getFabIdLink, getJobNumberLink, renderLink } from '@/lib/reportLinks';
+import { getFabIdLink, renderLink } from '@/lib/reportLinks';
 import { FabInfoCell } from '@/components/common/fabInfo';
 import { BackButton } from '@/components/common/BackButton';
+import { DrillChart, DrillStatWidget, DrillValue, ReportDrillProvider } from '@/components/reports/ReportDrill';
+import { FigureDrills, redosByDepartmentChart } from '@/lib/report-drill';
+import { countLabel } from '@/lib/time-in-stage';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
 
 // ─── Stage order (matches DASHBOARD_WIDGETS) ─────────────────────────────
@@ -44,6 +47,7 @@ interface RedoStageRow {
 }
 
 interface DepartmentRow {
+    drills?: FigureDrills;
     department_name: string;
     redo_count: number;
     redo_sqft: number;
@@ -52,6 +56,7 @@ interface DepartmentRow {
 }
 
 interface EmployeeRow {
+    drills?: FigureDrills;
     employee_name: string;
     redo_count: number;
     redo_sqft: number;
@@ -76,17 +81,20 @@ interface RedoCostRow {
 }
 
 interface AccountRow {
+    drills?: FigureDrills;
     account_name: string;
     redo_count: number;
 }
 
 interface JobRow {
+    drills?: FigureDrills;
     job_number: string;
     job_name: string;
     redo_count: number;
 }
 
 interface AnnualRow {
+    drills?: FigureDrills;
     month: string;
     month_number: number;
     total_number_of_fabs: number;
@@ -135,6 +143,8 @@ export function RedoAnalysisReport() {
     const { data, isLoading } = useGetRedoAnalysisQuery(queryParams);
 
     const summary = useMemo(() => data?.data?.summary ?? null, [data]);
+    const summaryDrills: FigureDrills = data?.data?.summary_drills ?? {};
+    const departmentChart = useMemo(() => redosByDepartmentChart(data?.data?.series?.redos_by_department), [data]);
     const redoByStageRaw: RedoStageRow[] = useMemo(() => data?.data?.redo_by_stage ?? [], [data]);
     const redoByDepartment: DepartmentRow[] = useMemo(() => data?.data?.redo_by_department ?? [], [data]);
     const redoByEmployee: EmployeeRow[] = useMemo(() => data?.data?.redo_by_employee ?? [], [data]);
@@ -189,6 +199,7 @@ export function RedoAnalysisReport() {
         {
             accessorKey: 'redo_count',
             header: ({ column }) => <DataGridColumnHeader title="REDO COUNT" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.redo_count}>{row.original.redo_count}</DrillValue>,
             size: 120,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -231,6 +242,7 @@ export function RedoAnalysisReport() {
         {
             accessorKey: 'redo_count',
             header: ({ column }) => <DataGridColumnHeader title="REDO COUNT" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.redo_count}>{row.original.redo_count}</DrillValue>,
             size: 120,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -266,11 +278,7 @@ export function RedoAnalysisReport() {
         {
             accessorKey: 'fab_id',
             header: ({ column }) => <DataGridColumnHeader title="FAB ID" column={column} />,
-            // cell: ({ row }) => {
-            //     const fabId = row.original.fab_id;
-            //     const link = getFabIdLink(Number(fabId));
-            //     return renderLink(link);
-            // },
+            cell: ({ row }) => renderLink(getFabIdLink(row.original.fab_id)),
             size: 100,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? '') },
@@ -354,6 +362,7 @@ export function RedoAnalysisReport() {
         {
             accessorKey: 'redo_count',
             header: ({ column }) => <DataGridColumnHeader title="REDO COUNT" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.redo_count}>{row.original.redo_count}</DrillValue>,
             size: 120,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -384,6 +393,7 @@ export function RedoAnalysisReport() {
         {
             accessorKey: 'redo_count',
             header: ({ column }) => <DataGridColumnHeader title="REDO COUNT" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.redo_count}>{row.original.redo_count}</DrillValue>,
             size: 120,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -402,6 +412,7 @@ export function RedoAnalysisReport() {
         {
             accessorKey: 'total_number_of_fabs',
             header: ({ column }) => <DataGridColumnHeader title="TOTAL FABS" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.total_number_of_fabs}>{row.original.total_number_of_fabs}</DrillValue>,
             size: 100,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -409,6 +420,7 @@ export function RedoAnalysisReport() {
         {
             accessorKey: 'total_number_of_ag_redo_fabs',
             header: ({ column }) => <DataGridColumnHeader title="REDO FABS" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.total_number_of_ag_redo_fabs}>{row.original.total_number_of_ag_redo_fabs}</DrillValue>,
             size: 100,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -626,6 +638,7 @@ export function RedoAnalysisReport() {
     };
 
     return (
+        <ReportDrillProvider>
         <div className="flex flex-col gap-5 p-5">
             <div className="flex items-center justify-between flex-wrap gap-3">
                 <h1 className="text-2xl font-semibold text-secondary-foreground">Redo Analysis</h1>
@@ -654,24 +667,30 @@ export function RedoAnalysisReport() {
             {/* Summary Widgets */}
             {summary && (
                 <div className="grid grid-cols-2 md:grid-cols-4 gap-4">
-                    <Card className="p-4 shadow-[0px_4px_5px_0px_rgba(0,0,0,0.03)] border border-border rounded-[12px] bg-background">
-                        <div className="text-sm text-text-foreground uppercase tracking-wider">Total Fabs</div>
-                        <div className="text-2xl font-semibold mt-2 text-secondary-foreground">{summary.total_fabs}</div>
-                    </Card>
-                    <Card className="p-4 shadow-[0px_4px_5px_0px_rgba(0,0,0,0.03)] border border-border rounded-[12px] bg-background">
-                        <div className="text-sm text-text-foreground uppercase tracking-wider">AG Redo Fabs</div>
-                        <div className="text-2xl font-semibold mt-2 text-secondary-foreground">{summary.ag_redo_fabs_period}</div>
-                    </Card>
-                    <Card className="p-4 shadow-[0px_4px_5px_0px_rgba(0,0,0,0.03)] border border-border rounded-[12px] bg-background">
-                        <div className="text-sm text-text-foreground uppercase tracking-wider">Redo Rate</div>
-                        <div className="text-2xl font-semibold mt-2 text-secondary-foreground">{summary.redo_rate_percent}%</div>
-                    </Card>
-                    <Card className="p-4 shadow-[0px_4px_5px_0px_rgba(0,0,0,0.03)] border border-border rounded-[12px] bg-background">
-                        <div className="text-sm text-text-foreground uppercase tracking-wider">Total Redo Cost</div>
-                        <div className="text-2xl font-semibold mt-2 text-secondary-foreground">${summary.redo_total_cost?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? ''}</div>
-                    </Card>
+                    <DrillStatWidget label="Total Fabs" value={summary.total_fabs} hint="Cut finished, AG Redo FABs left out" drill={summaryDrills.total_fabs} />
+                    <DrillStatWidget label="AG Redo Fabs" value={summary.ag_redo_fabs_period} drill={summaryDrills.ag_redo_fabs_period} />
+                    <DrillStatWidget
+                        label="Redo Rate"
+                        value={`${summary.redo_rate_percent}%`}
+                        hint={`${summary.redo_rate_revised_fabs} revised of ${countLabel(summary.redo_rate_created_fabs, 'FAB')} created`}
+                        drill={summaryDrills.redo_rate_percent}
+                    />
+                    <DrillStatWidget
+                        label="Total Redo Cost"
+                        value={`$${summary.redo_total_cost?.toLocaleString(undefined, { minimumFractionDigits: 2 }) ?? ''}`}
+                        drill={summaryDrills.redo_total_cost}
+                    />
                 </div>
             )}
+
+            <DrillChart
+                title="AG Redo FABs by department"
+                description="Which department each redo was put down to. Click a bar to see its FABs."
+                type="bar"
+                horizontal
+                data={departmentChart}
+                emptyText="No AG Redo FABs in this period."
+            />
 
             {/* Tables */}
             <div className="space-y-6">
@@ -684,5 +703,6 @@ export function RedoAnalysisReport() {
                 {annualSummary.length > 0 && renderTable(annualTable, 'Annual Monthly Summary', 'redo-annual-summary')}
             </div>
         </div>
+        </ReportDrillProvider>
     );
 }
