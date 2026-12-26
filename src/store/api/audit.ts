@@ -62,6 +62,8 @@ export interface AuditTrail {
   fab_id?: number | null;
   changes?: AuditChange[];
   context?: Record<string, unknown>;
+  /** Readable text for context values that are ids or codes. */
+  context_text?: Record<string, string>;
 }
 
 export interface AuditFilterOptions {
