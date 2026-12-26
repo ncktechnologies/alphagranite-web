@@ -99,7 +99,7 @@ const Employees = () => {
     const { data: employeesData, isLoading, refetch } = useGetEmployeesQuery(listParams);
     // "Export CSV > All pages": the same search, filters and sort as the list on screen.
     const exportAll = useMemo(
-        () => ({ path: '/employees', params: employeeListRequestParams(listParams) }),
+        () => ({ path: '/employees', atServerRoot: true, params: employeeListRequestParams(listParams) }),
         [listParams],
     );
 
@@ -265,8 +265,7 @@ const Employees = () => {
                 cell: ({ row }) => (
                     <span className="text-sm text-text truncate block max-w-[120px]">{row.original.role_name ?? 'N/A'}</span>
                 ),
-                // The list has no role name for the server to sort by.
-                enableSorting: false,
+                enableSorting: true,
                 size: 120,
                 meta: { format: (value: string) => value ?? 'N/A' },
             },

@@ -27,13 +27,17 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Search, CalendarDays, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { pickedDays, safeFormatDate } from '@/lib/display-date';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
+import { resurfacingRows, type ResurfacingRow } from '@/lib/resurfacing-rows';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DateRange } from 'react-day-picker';
-import { format, startOfDay } from 'date-fns';
+import { format } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { useCreateFabNoteMutation, useGetFabsInResurfacingQuery, useGetFabTypesQuery } from '@/store/api/job';
+import { fabWidgetRequestParams, useCreateFabNoteMutation, useGetFabsInResurfacingQuery, useGetFabTypesQuery } from '@/store/api/job';
 import ActionsCell from './action';
 import { useNavigate } from 'react-router';
 import { Link } from 'react-router';
@@ -41,39 +45,9 @@ import CreatePlanSheet from './createEvent';
 import { useTableState } from '@/hooks/use-table-state';
 import { NotesModal } from '@/components/common/NotesModal';
 import { toast } from 'sonner';
-import { safeFormatDate } from './statusDetails';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
 import { latestStageNote, stageNoteAuthor, stageNoteExportText } from '@/lib/resurfacing-notes';
-
-export interface ShopPlanRow {
-    fab_id: string;
-    fab_type: string;
-    job_no: string;
-    job_name: string;
-    job_id?: number;
-    // Fields for structured fab info
-    acct_name?: string;
-    stone_type_name?: string;
-    stone_color_name?: string;
-    stone_thickness?: string;
-    edge_name?: string;
-    input_area?: string;
-    pieces: number;
-    total_sq_ft: number;
-    percent_complete: number;
-    plan_id: number;
-    workstation_name: string;
-    operator_name: string;
-    estimated_hours: number;
-    scheduled_start_date: string;
-    shop_est_completion_date?: string;
-    estimated_completion_date?: string;
-    plan_notes: string | null;
-    fab_notes?: any[];
-    date_group: string;
-    shop_office_date_scheduled?: string;
-}
 
 interface ShopTableProps {
     path?: string;
@@ -86,7 +60,7 @@ interface ShopTableProps {
 
 // A notes column: the newest note written on `stage`, cut to one line, with
 // the whole note in a tooltip. The CSV export gets the whole note.
-const notesColumn = (id: string, title: string, stage: string): ColumnDef<ShopPlanRow> => ({
+const notesColumn = (id: string, title: string, stage: string): ColumnDef<ResurfacingRow> => ({
     id,
     accessorFn: r => latestStageNote(r.fab_notes, stage)?.note ?? '',
     header: ({ column }) => <DataGridColumnHeader title={title} column={column} />,
@@ -157,7 +131,6 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
         setDateRange,
         fabTypeFilter,
         setFabTypeFilter,
-        searchType,
     } = tableState;
 
     const handleViewCalendar = (fabId: string, date?: string) => {
@@ -198,14 +171,21 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
         setSelectedFabId(null);
     };
 
+    const days = useMemo(() => pickedDays(dateRange), [dateRange]);
     const queryParams = useMemo(() => ({
-        current_stage: '',
         skip: pagination.pageIndex * pagination.pageSize,
         limit: pagination.pageSize,
-        ...(searchQuery && { search: searchQuery }),
+        ...(searchQuery && { search: searchQuery, type: searchTypes }),
         ...(fabTypeFilter !== 'all' && { fab_type: fabTypeFilter }),
-        ...(searchType && { type: searchTypes }),
-    }), [searchQuery, fabTypeFilter, pagination]);
+        ...(days.start && { plan_date_start: days.start, plan_date_end: days.end }),
+        // A sorted column is ordered by the server over the whole list; otherwise earliest office cut date first.
+        ...fabListSort(sorting, FAB_LIST_TABLES.shopResurfacing.sortKeys),
+    }), [searchQuery, searchTypes, fabTypeFilter, days, pagination, sorting]);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.shopResurfacing, fabWidgetRequestParams(queryParams)),
+        [queryParams],
+    );
 
     const { data: fabsData, isLoading: isApiLoading, refetch } = useGetFabsInResurfacingQuery(queryParams);
     const { data: fabTypesData } = useGetFabTypesQuery();
@@ -246,109 +226,12 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
 
     const totalRecords = fabsData?.total || 0;
 
-    const planRows: ShopPlanRow[] = useMemo(() => {
-        const rows: ShopPlanRow[] = [];
-        fabs.forEach((fab: any) => {
-            const plans = fab.plans || [];
-            const cutPlans = plans.filter((plan: any) => plan.planning_section_id === 5);
-
-            // Base row with fields from the main fab object
-            const baseRow = {
-                fab_id: String(fab.id),
-                fab_type: fab.fab_type || 'N/A',
-                job_no: fab.job_number || 'N/A',
-                job_name: fab.job_name || 'N/A',
-                job_id: fab.job_id,
-                // Additional fields for structured fab info
-                acct_name: fab.account_name || fab.acct_name || '',
-                stone_type_name: fab.stone_type_name || '',
-                stone_color_name: fab.stone_color_name || '',
-                stone_thickness: fab.stone_thickness_value || '',
-                edge_name: fab.edge_name || '',
-                input_area: fab.input_area || '',
-                pieces: fab.no_of_pieces || 0,
-                total_sq_ft: fab.total_sqft || 0,
-                percent_complete: 0,
-                fab_notes: Array.isArray(fab.fab_notes)
-                    ? fab.fab_notes
-                    : Array.isArray(fab.notes)
-                        ? fab.notes
-                        : [],
-                shop_office_date_scheduled: fab.shop_date_schedule
-                    ? safeFormatDate(fab.shop_date_schedule, 'MM/dd/yyyy')
-                    : undefined,
-                shop_est_completion_date: fab.shop_est_completion_date
-                    ? safeFormatDate(fab.shop_est_completion_date, 'MM/dd/yyyy')
-                    : undefined,
-
-            };
-
-            if (cutPlans.length > 0) {
-                cutPlans.forEach((plan: any) => {
-                    const scheduledDate = plan.scheduled_start_date || plan.scheduled_start || null;
-                    const isValidDate = scheduledDate && typeof scheduledDate === 'string' && scheduledDate.trim().length > 0;
-                    const dateGroup = isValidDate ? scheduledDate.split('T')[0] : 'unscheduled';
-
-                    rows.push({
-                        ...baseRow,
-                        plan_id: plan.id,
-                        workstation_name: plan.workstation_name || '-',
-                        operator_name: plan.operator_name || '-',
-                        estimated_hours: plan.estimated_hours || 0,
-                        scheduled_start_date: isValidDate ? scheduledDate : undefined,
-                        plan_notes: plan.notes,
-                        date_group: dateGroup,
-                    });
-                });
-            } else {
-                rows.push({
-                    ...baseRow,
-                    plan_id: 0,
-                    workstation_name: '-',
-                    operator_name: '-',
-                    estimated_hours: 0,
-                    scheduled_start_date: undefined,
-                    plan_notes: null,
-                    date_group: 'unscheduled',
-                });
-            }
-        });
-        return rows;
-    }, [fabs]);
-
-    const filteredRows = useMemo(() => {
-        let result = planRows;
-        if (searchQuery) {
-            const q = searchQuery.toLowerCase();
-            result = result.filter(r =>
-                r.job_no.toLowerCase().includes(q) ||
-                r.fab_id.toLowerCase().includes(q) ||
-                r.acct_name?.toLowerCase().includes(q) ||
-                r.job_name?.toLowerCase().includes(q) ||
-                r.workstation_name.toLowerCase().includes(q) ||
-                r.operator_name.toLowerCase().includes(q)
-            );
-        }
-        if (fabTypeFilter !== 'all') {
-            result = result.filter(r => r.fab_type.toLowerCase() === fabTypeFilter.toLowerCase());
-        }
-        if (dateRange?.from && dateRange?.to) {
-            const start = startOfDay(dateRange.from);
-            const end = startOfDay(dateRange.to);
-            end.setHours(23, 59, 59, 999);
-            result = result.filter(r => {
-                if (!r.scheduled_start_date) return false;
-                const d = new Date(r.scheduled_start_date);
-                return d >= start && d <= end;
-            });
-        }
-        return result;
-    }, [planRows, searchQuery, fabTypeFilter, dateRange]);
+    const rows = useMemo(() => resurfacingRows(fabs, days), [fabs, days]);
 
     const overallTotals = useMemo(() => {
         const seen = new Set<string>();
         let pieces = 0, sqft = 0;
-        filteredRows.forEach(r => {
+        rows.forEach(r => {
             if (!seen.has(r.fab_id)) {
                 seen.add(r.fab_id);
                 pieces += r.pieces;
@@ -356,12 +239,12 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
             }
         });
         return { pieces, sqft };
-    }, [filteredRows]);
+    }, [rows]);
 
     const handleFabIdClick = (fabId: string) => navigate("/sales/" + fabId);
 
     // Helper to generate structured fab info (same as JobTable)
-    const generateFabInfo = (row: ShopPlanRow) => {
+    const generateFabInfo = (row: ResurfacingRow) => {
         const jobInfo = [];
         const materialInfo = [];
         const stoneInfo = [];
@@ -378,7 +261,7 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
     };
 
     // ─── Columns with meta.format ──────────────────────────────────────────────
-    const columns = useMemo<ColumnDef<ShopPlanRow>[]>(() => [
+    const columns = useMemo<ColumnDef<ResurfacingRow>[]>(() => [
         {
             id: 'actions',
             cell: ({ row }) => (
@@ -419,13 +302,13 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
             header: ({ column }) => <DataGridColumnHeader title="SHOP CUT DATE SCHEDULED" column={column} />,
             cell: ({ row }) => (
                 <span className="text-sm text-text">
-                    {row.original.scheduled_start_date ? format(new Date(row.original.scheduled_start_date), 'MM/dd/yyyy') : '-'}
+                    {row.original.scheduled_start_date ? safeFormatDate(row.original.scheduled_start_date, 'MM/dd/yyyy') : '-'}
                 </span>
             ),
             enableSorting: true,
             size: 150,
             meta: {
-                format: (value, row) => row.scheduled_start_date ? format(new Date(row.scheduled_start_date), 'MM/dd/yyyy') : '-',
+                format: (value, row) => row.scheduled_start_date ? safeFormatDate(row.scheduled_start_date, 'MM/dd/yyyy') : '-',
             },
         },
         {
@@ -562,27 +445,23 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
         // Notes entered on Resurfacing Status (saved under the "resurfacing" stage)
         notesColumn('resurfacing_notes', 'NOTES', 'resurfacing'),
         notesColumn('shop_fab_notes', 'SHOP NOTES', 'shop'),
-        // {
-        //     id: 'notes',
-        //     accessorFn: r => r.plan_notes,
-        //     header: ({ column }) => <DataGridColumnHeader title="NOTES" column={column} />,
-        //     cell: ({ row }) => <span className="text-sm text-text">{row.original.plan_notes || '-'}</span>,
-        //     enableSorting: true,
-        //     size: 300,
-        //     meta: { format: (value, row) => row.plan_notes || '-' },
-        // },
     ], [canManageShopPlans, canAddNote, handleViewCalendar, handleCreatePlan, handleAutoSchedule, handleAddNote]);
 
     const table = useReactTable({
         columns,
-        data: filteredRows,
+        data: rows,
         pageCount: Math.ceil(totalRecords / pagination.pageSize),
         getRowId: row => `${row.fab_id}_${row.plan_id}`,
         state: { pagination, sorting, rowSelection },
         columnResizeMode: 'onEnd',
         enableColumnResizing: true,
         onPaginationChange: setPagination,
-        onSortingChange: setSorting,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            // A new order over the whole list starts again from its first page.
+            setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+        },
+        manualSorting: true,
         enableRowSelection: true,
         onRowSelectionChange: setRowSelection,
         getCoreRowModel: getCoreRowModel(),
@@ -685,9 +564,13 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
 
                         <CardToolbar>
                             {canExport && (
-                                <Button variant="outline" onClick={() => exportTableToCSV(table, 'shop-resurfacing')} disabled={isApiLoading || externalLoading}>
-                                    Export CSV
-                                </Button>
+                                <DataGridExportMenu
+                                    table={table}
+                                    filename="shop-resurfacing"
+                                    allPages={exportAll}
+                                    totalRows={totalRecords}
+                                    rowNoun="FAB"
+                                />
                             )}
                         </CardToolbar>
                     </CardHeader>
@@ -730,7 +613,7 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
                                             ))}
                                         </thead>
                                         <tbody>
-                                            {filteredRows.length > 0 && (
+                                            {rows.length > 0 && (
                                                 <tr className="bg-muted/30 font-medium border-b-2 border-border">
                                                     {/* Same left/center/right order as the header, so locked columns line up */}
                                                     {[
@@ -775,7 +658,7 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
                                                 </tr>
                                             ))}
 
-                                            {filteredRows.length === 0 && (
+                                            {rows.length === 0 && (
                                                 <tr>
                                                     <td colSpan={table.getVisibleFlatColumns().length} className="px-4 py-8 text-center text-sm text-muted-foreground">
                                                         No cut plans found.

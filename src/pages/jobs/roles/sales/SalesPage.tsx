@@ -1,4 +1,4 @@
-import { useEffect, useMemo } from 'react';
+import { useCallback, useMemo } from 'react';
 import { useSessionState } from '@/hooks/use-session-state';
 import { fabListSort } from '@/lib/fab-list-sort';
 import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
@@ -19,6 +19,9 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Can } from '@/components/permission';
 import { useTableState } from '@/hooks';
+import { useSavedView } from '@/hooks/use-saved-view';
+import { STAGE_ORDER } from '@/hooks/use-job-stage';
+import { VIEW_ALL_FABS_VIEW_PREFERENCE } from '@/lib/preferences';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api';
 import { FabStatusFilter, JobSalesTable } from './components/Table';
 
@@ -72,6 +75,12 @@ const transformFabToJob = (fab: Fab): IJob => {
     };
 };
 
+// AG's standard view: FABs whose install isn't complete yet.
+const STANDARD_VIEW = { install: 'incomplete', status: 'all', stage: 'all', fab_type: 'all', sales_person: 'all' };
+type FabsView = typeof STANDARD_VIEW;
+
+const oneOf = (value: string, choices: readonly string[], fallback: string) => (choices.includes(value) ? value : fallback);
+
 export function SalesPage() {
     const location = useLocation();
     const isNewFabForm = location.pathname.includes('/new-fab-id');
@@ -87,7 +96,7 @@ export function SalesPage() {
     const canRemoveFab = usePermission('FAB IDs').canDelete;
 
     // Extract sales persons
-    const { data: salesPersonsData } = useGetEmployeeSalesPersonsQuery();
+    const { data: salesPersonsData, isLoading: isSalesPersonsLoading } = useGetEmployeeSalesPersonsQuery();
     const salesPersons = useMemo(() => {
         if (!salesPersonsData) return [];
         return Array.isArray(salesPersonsData)
@@ -102,11 +111,53 @@ export function SalesPage() {
         tableId: 'view-all-fabs-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        // AG's default view: FABs whose install isn't complete yet.
-        defaultInstallStatusFilter: 'incomplete',
+        defaultInstallStatusFilter: STANDARD_VIEW.install,
         // Back and a refresh return to the same filters/page (this tab only).
         persistState: true,
         persistIn: 'session',
+    });
+
+    // The filters are in the address (Back, refresh, a shared link) and can be saved as the user's own default.
+    const {
+        installStatusFilter, currentStageFilter, fabTypeFilter, salesPersonFilter,
+        setInstallStatusFilter, setCurrentStageFilter, setFabTypeFilter, setSalesPersonFilter,
+    } = tableState;
+    const view = useMemo<FabsView>(() => ({
+        install: installStatusFilter || 'all',
+        status: statusFilter,
+        stage: currentStageFilter || 'all',
+        fab_type: fabTypeFilter || 'all',
+        sales_person: salesPersonFilter || 'all',
+    }), [installStatusFilter, statusFilter, currentStageFilter, fabTypeFilter, salesPersonFilter]);
+    const applyView = useCallback((next: FabsView) => {
+        setInstallStatusFilter(next.install);
+        setStatusFilter(next.status as FabStatusFilter);
+        setCurrentStageFilter(next.stage);
+        setFabTypeFilter(next.fab_type);
+        setSalesPersonFilter(next.sales_person);
+    }, [setInstallStatusFilter, setStatusFilter, setCurrentStageFilter, setFabTypeFilter, setSalesPersonFilter]);
+    const resolveView = useCallback((next: FabsView): FabsView | null => {
+        const isPerson = !['all', 'no_sales_person'].includes(next.sales_person);
+        if (isPerson && isSalesPersonsLoading) return null;
+        return {
+            ...next,
+            install: oneOf(next.install, ['all', 'complete', 'incomplete'], STANDARD_VIEW.install),
+            status: oneOf(next.status, ['all', 'active', 'on_hold', ...(canRemoveFab ? ['archived'] : [])], 'all'),
+            stage: oneOf(next.stage, STAGE_ORDER, 'all'),
+            // Someone who has left the list of sales people no longer filters it.
+            sales_person: isPerson && !salesPersons.some((person) => person.name === next.sales_person) ? 'all' : next.sales_person,
+        };
+    }, [isSalesPersonsLoading, salesPersons, canRemoveFab]);
+    const savedView = useSavedView({
+        preferenceKey: VIEW_ALL_FABS_VIEW_PREFERENCE,
+        pageName: 'View All Fabs',
+        standard: STANDARD_VIEW,
+        standardLabel: 'incomplete FABs',
+        mainFilter: 'install',
+        view,
+        apply: applyView,
+        resolve: resolveView,
+        enabled: !isNewFabForm,
     });
 
     const skip = tableState.pagination.pageIndex * tableState.pagination.pageSize;
@@ -165,7 +216,9 @@ export function SalesPage() {
         tableState.sorting,
     ]);
 
-    const { data, isLoading, error, isError, isFetching, currentData } = useGetFabsQuery(queryParams);
+    const { data, isLoading, error, isError, isFetching, currentData } = useGetFabsQuery(queryParams, {
+        skip: !savedView.isReady,
+    });
     // "Export CSV > All pages": the same filters and sort as the list on screen.
     const exportAll = useMemo(
         () => fabListExport(FAB_LIST_TABLES.viewAllFabs, fabListRequestParams(queryParams)),
@@ -176,7 +229,7 @@ export function SalesPage() {
         return <NewFabIdForm />;
     }
 
-    if (isLoading) {
+    if (isLoading || !savedView.isReady) {
         return (
             <div className="">
                 <Container>
@@ -262,6 +315,7 @@ export function SalesPage() {
                     canRemoveFab={canRemoveFab}
                     serverSortKeys={FAB_LIST_TABLES.viewAllFabs.sortKeys}
                     exportAll={exportAll}
+                    savedView={savedView}
                 />
             </Container>
         </div>

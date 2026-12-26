@@ -1,6 +1,8 @@
-import { useMemo, useState, useEffect, useRef } from 'react';
+import { useCallback, useMemo, useState, useEffect, useRef } from 'react';
 import { useSessionState } from '@/hooks/use-session-state';
 import { useSavedPageSize } from '@/hooks/use-saved-page-size';
+import { useSavedView } from '@/hooks/use-saved-view';
+import { MANAGE_JOBS_VIEW_PREFERENCE } from '@/lib/preferences';
 import { useScrollRestoration } from '@/hooks/use-scroll-restoration';
 import {
   ColumnDef,
@@ -55,7 +57,8 @@ import { toast } from 'sonner';
 import { Can } from '@/components/permission';
 import JobFormSheet from './components/JobFormSheet';
 import { JobStatusSelect } from './components/JobStatusSelect';
-import { JOB_SORT_KEYS, JOB_STATUS_LABELS_PARAM, JOB_STATUS_OPTIONS, jobStatusLabel } from './components/jobStatus';
+import { SavedViewControl } from './components/SavedViewControl';
+import { JOB_SORT_KEYS, JOB_STATUS, JOB_STATUS_LABELS_PARAM, JOB_STATUS_OPTIONS, jobStatusLabel } from './components/jobStatus';
 import { usePermission } from '@/hooks/use-permission';
 import { Link } from 'react-router';
 import { useToggleNeedToInvoiceMutation, useMarkJobInvoicedMutation, useAddJobNotesMutation } from '@/store/api/job';
@@ -109,6 +112,10 @@ interface JobsSectionProps {
   canToggleInvoice?: boolean;
 }
 
+// AG's standard view: active jobs.
+const STANDARD_VIEW = { status: String(JOB_STATUS.ACTIVE), sales_person: 'all' };
+type JobsView = typeof STANDARD_VIEW;
+
 type SearchType = 'job_name' | 'job_number' | 'account_name';
 
 export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
@@ -134,11 +141,40 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [searchQuery, setSearchQuery] = useSessionState('manage-jobs:search', '');
   const [searchType, setSearchType] = useSessionState<SearchType>('manage-jobs:search-type', 'job_name');
-  // AG's default view is Active jobs; a different choice is kept for Back and refresh.
-  const [selectedStatus, setSelectedStatus] = useSessionState<string>('manage-jobs:status', '1');
-  const [selectedSalesPerson, setSelectedSalesPerson] = useSessionState<string>('manage-jobs:sales-person', 'all');
+  const [selectedStatus, setSelectedStatus] = useSessionState<string>('manage-jobs:status', STANDARD_VIEW.status);
+  const [selectedSalesPerson, setSelectedSalesPerson] = useSessionState<string>('manage-jobs:sales-person', STANDARD_VIEW.sales_person);
   // P2-07: people who are the sales person on at least one job.
-  const { data: salesPersons = [] } = useGetJobSalesPersonsQuery();
+  const { data: salesPersonsData, isLoading: isSalesPersonsLoading } = useGetJobSalesPersonsQuery();
+  const salesPersons = useMemo(() => salesPersonsData ?? [], [salesPersonsData]);
+
+  // The filters are in the address (Back, refresh, a shared link) and can be saved as the user's own default.
+  const view = useMemo<JobsView>(
+    () => ({ status: selectedStatus, sales_person: selectedSalesPerson }),
+    [selectedStatus, selectedSalesPerson],
+  );
+  const applyView = useCallback((next: JobsView) => {
+    setSelectedStatus(next.status);
+    setSelectedSalesPerson(next.sales_person);
+  }, [setSelectedStatus, setSelectedSalesPerson]);
+  const resolveView = useCallback((next: JobsView): JobsView | null => {
+    if (next.sales_person !== 'all' && isSalesPersonsLoading) return null;
+    const statuses = ['all', ...JOB_STATUS_OPTIONS.map((option) => String(option.value))];
+    return {
+      status: statuses.includes(next.status) ? next.status : STANDARD_VIEW.status,
+      // Someone who has left the list of sales people no longer filters it.
+      sales_person: salesPersons.some((person) => String(person.id) === next.sales_person) ? next.sales_person : 'all',
+    };
+  }, [isSalesPersonsLoading, salesPersons]);
+  const savedView = useSavedView({
+    preferenceKey: MANAGE_JOBS_VIEW_PREFERENCE,
+    pageName: 'Manage Jobs',
+    standard: STANDARD_VIEW,
+    standardLabel: 'active jobs',
+    mainFilter: 'status',
+    view,
+    apply: applyView,
+    resolve: resolveView,
+  });
 
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
   const [sheetMode, setSheetMode] = useState<'create' | 'edit' | 'view'>('create');
@@ -189,7 +225,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
     return params;
   }, [searchQuery, searchType, selectedStatus, selectedSalesPerson, pagination.pageIndex, pagination.pageSize, sorting]);
 
-  const { data: jobsData, isLoading, refetch } = useGetJobsQuery(queryParams);
+  const { data: jobsData, isLoading, refetch } = useGetJobsQuery(queryParams, { skip: !savedView.isReady });
   // "Export CSV > All pages": the same search, filters and sort as the list on screen.
   const exportAll = useMemo(
     () => ({
@@ -646,7 +682,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
       <DataGrid
         table={table}
         recordCount={jobsData?.total || 0}
-        isLoading={isLoading}
+        isLoading={isLoading || !savedView.isReady}
         tableLayout={{
           columnsPinnable: true,
           columnsMovable: true,
@@ -720,6 +756,8 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
                       ))}
                     </SelectContent>
                   </Select>
+
+                  <SavedViewControl view={savedView} />
                 </div>
               </CardHeading>
               <CardToolbar>

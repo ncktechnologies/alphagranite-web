@@ -28,6 +28,8 @@ interface DataGridExportMenuProps<TData extends object> {
   allRows?: TData[];
   /** How many rows match the filters, shown next to "All pages". */
   totalRows?: number;
+  /** What `totalRows` counts, when the file has more lines than that (e.g. a FAB and its plans). */
+  rowNoun?: string;
   label?: string;
   className?: string;
 }
@@ -39,6 +41,7 @@ function DataGridExportMenu<TData extends object>({
   allPages,
   allRows,
   totalRows,
+  rowNoun = 'row',
   label = 'Export CSV',
   className,
 }: DataGridExportMenuProps<TData>) {
@@ -85,7 +88,7 @@ function DataGridExportMenu<TData extends object>({
           All pages
           {typeof totalRows === 'number' && (
             <span className="ms-auto text-xs text-muted-foreground">
-              {totalRows.toLocaleString('en-US')} {totalRows === 1 ? 'row' : 'rows'}
+              {totalRows.toLocaleString('en-US')} {totalRows === 1 ? rowNoun : `${rowNoun}s`}
             </span>
           )}
         </DropdownMenuItem>

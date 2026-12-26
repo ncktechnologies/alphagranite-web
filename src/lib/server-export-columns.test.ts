@@ -93,6 +93,16 @@ const CONVERTED_TABLES: ConvertedTable[] = [
     serverSet: `fabs/${FAB_LIST_TABLES.shopPlanning.list}`,
     source: 'src/pages/shop/components/table.tsx',
   },
+  {
+    name: 'Shop Status',
+    serverSet: `fabs/${FAB_LIST_TABLES.shopStatus.list}`,
+    source: 'src/pages/shop/components/statustable.tsx',
+  },
+  {
+    name: 'Resurfacing Status',
+    serverSet: `fabs/${FAB_LIST_TABLES.shopResurfacing.list}`,
+    source: 'src/pages/shop/components/resurface_table.tsx',
+  },
 ];
 
 /** The column ids a table can put in an export: what it shows, minus the UI-only columns. */

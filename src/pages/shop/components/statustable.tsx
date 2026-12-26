@@ -31,7 +31,7 @@ import {
 } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { useGetFabsQuery, useGetFabTypesQuery } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery, useGetFabTypesQuery } from '@/store/api/job';
 import { useNavigate } from 'react-router';
 import { Link } from 'react-router';
 import { useTableState } from '@/hooks/use-table-state';
@@ -39,11 +39,10 @@ import {
     DropdownMenu, DropdownMenuContent, DropdownMenuItem,
     DropdownMenuSeparator, DropdownMenuTrigger,
 } from '@/components/ui/dropdown-menu';
-import { exportTableToCSV } from '@/lib/exportToCsv';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DateRange } from 'react-day-picker';
-import { format, startOfDay, parseISO } from 'date-fns';
+import { format, parseISO } from 'date-fns';
 import { cn } from '@/lib/utils';
 import { useCreateFabNoteMutation } from '@/store/api/job';
 import { toast } from 'sonner';
@@ -57,107 +56,21 @@ import { WorkPercentageModal } from '@/pages/operator/components/WorkPercentageM
 import { SubmitWorkModal, type SubmitWorkData } from '@/pages/operator/components/SubmitWorkModal';
 import { PlanTimerControl } from './PlanTimerControl';
 import { EstDateNeeded } from './EstDateNeeded';
-import { firstCutPlan } from './firstCutPlan';
-import { getStageTimerStatus, STAGE_TIMER_OUTLINE, type PlanTimer, type PlanTimerAction } from './planTimer';
+import { getStageTimerStatus, STAGE_TIMER_OUTLINE, type PlanTimerAction } from './planTimer';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
-
-// ------------------ Types ------------------
-export interface ShopStatusPlan {
-    plan_id: number;
-    planning_section_id: number;
-    plan_name: string;
-    workstation_name: string;
-    operator_name: string;
-    estimated_hours: number;
-    scheduled_start_date: string;
-    work_percentage: number;
-    notes: string | null;
-    operator_id?: number;
-    workstation_id?: number;
-    timer?: PlanTimer | null;
-}
-
-export interface StageProgress {
-    completed: number;
-    percent: number;
-    total: number;
-    unit: string;
-}
-
-export interface ShopStatusFab {
-    fab_id: string;
-    fab_type: string;
-    job_no: string;
-    job_id?: number;
-    job_name: string;
-    acct_name?: string;
-    input_area?: string;
-    stone_type_name?: string;
-    stone_color_name?: string;
-    stone_thickness_value?: string;
-    edge_name?: string;
-    pieces: number;
-    total_sq_ft: number;
-    wj_total: number;
-    edging_total: number;
-    miter_total: number;
-    cnc_total: number;
-    cut_progress: StageProgress;
-    wj_progress: StageProgress;
-    edging_progress: StageProgress;
-    miter_progress: StageProgress;
-    cnc_progress: StageProgress;
-    touchup_progress: StageProgress;
-    shop_est_completion_date?: string;
-    cut_date_scheduled?: string;
-    install_date?: string;
-    percent_complete: number;
-    notes?: string | null;
-    has_pending_shop_revision?: boolean;
-    needs_shop_est_date?: boolean;
-    plans: ShopStatusPlan[];
-    date_group: string;
-    month_group: string;
-    shop_date_schedule?: string;
-}
-
-export type ShopStatusRow = {
-    type: 'fab';
-    data: ShopStatusFab;
-    subRows: ShopStatusRow[];
-} | {
-    type: 'plan';
-    fab_id: string;
-    plan: ShopStatusPlan;
-    stage_total: number;
-    stage_unit: string;
-    stage_percent: number;
-    date_group: string;
-    subRows: ShopStatusRow[];
-};
-
-interface DayGroup {
-    dayKey: string;
-    dayDisplay: string;
-    parents: ShopStatusRow[];
-    totals: GroupTotals;
-}
-
-interface MonthGroup {
-    monthKey: string;
-    monthDisplay: string;
-    days: DayGroup[];
-    totals: GroupTotals;
-}
-
-interface GroupTotals {
-    pieces: number;
-    sqft: number;
-    wj: number;
-    edging: number;
-    miter: number;
-    cnc: number;
-}
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
+import { isServerSortable } from '@/lib/table-export';
+import { pickedDays, safeFormatDate } from '@/lib/display-date';
+import {
+    shopStatusGroups,
+    shopStatusRows,
+    type GroupTotals,
+    type ShopStatusFab,
+    type ShopStatusPlan,
+    type ShopStatusRow,
+} from '@/lib/shop-status-rows';
 
 interface ShopStatusTableProps {
     isLoading?: boolean;
@@ -171,62 +84,11 @@ const STAGE_SECTION_BY_COLUMN: Record<string, number> = { cut: 7, wj: 8, edging:
 
 type TimerDialog = { action: 'pause' | 'stop'; fabId: string; plan: ShopStatusPlan };
 
-// ─── UTC‑safe date parsing ──────────────────────────────────────────────────
-const parseDateForDisplay = (s: string | undefined): Date | undefined => {
-    if (!s || typeof s !== 'string' || s.trim() === '') return undefined;
-    try {
-        const date = parseISO(s);
-        if (isNaN(date.getTime())) return undefined;
-        return date;
-    } catch {
-        return undefined;
-    }
-};
-
-const safeFormatDate = (dateStr: string | undefined, formatStr: string): string => {
-    const date = parseDateForDisplay(dateStr);
-    if (!date || isNaN(date.getTime())) return '—';
-    try {
-        return format(date, formatStr);
-    } catch {
-        return '—';
-    }
-};
-
-// Mapping of planning_section_id to stage details
-const stageMapping = [
-    { id: 7, name: 'cut', unit: 'SF' },
-    { id: 8, name: 'wj', unit: 'LF' },
-    { id: 9, name: 'edging', unit: 'LF' },
-    { id: 2, name: 'miter', unit: 'LF' },
-    { id: 1, name: 'cnc', unit: 'LF' },
-    { id: 6, name: 'handwork', unit: 'SF' },
-];
-
-const getStageInfo = (id: number) => stageMapping.find(s => s.id === id) || null;
-
-const getTotalForStage = (fab: any, sectionId: number): number => {
-    switch (sectionId) {
-        case 7: return fab.total_sqft || 0;
-        case 8: return fab.wj_linft || 0;
-        case 9: return fab.edging_linft || 0;
-        case 2: return fab.miter_linft || 0;
-        case 1: return fab.cnc_linft || 0;
-        case 6: return fab.total_sqft || 0;
-        default: return 0;
-    }
-};
-
-const emptyTotals = (): GroupTotals => ({ pieces: 0, sqft: 0, wj: 0, edging: 0, miter: 0, cnc: 0 });
-
-const addToTotals = (acc: GroupTotals, fab: ShopStatusFab): GroupTotals => ({
-    pieces: acc.pieces + fab.pieces,
-    sqft: acc.sqft + fab.total_sq_ft,
-    wj: acc.wj + fab.wj_total,
-    edging: acc.edging + fab.edging_total,
-    miter: acc.miter + fab.miter_total,
-    cnc: acc.cnc + fab.cnc_total,
-});
+// Sorting covers the whole list (done by the server, within each day), so a column it cannot sort has no sort control.
+const serverSortableOnly = (columns: ColumnDef<ShopStatusRow>[]): ColumnDef<ShopStatusRow>[] =>
+    columns.map((column) =>
+        isServerSortable(column.id, FAB_LIST_TABLES.shopStatus.sortKeys) ? column : { ...column, enableSorting: false },
+    );
 
 // ------------------ Progress Bar (plan rows only) ------------------
 const ProgressBar: React.FC<{ total: number; percent: number; unit: string }> = ({ total, percent, unit }) => {
@@ -345,38 +207,45 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
     const [searchType, setSearchType] = useSessionState<'fab_id' | 'job_number' | 'job_name' | 'account_name'>('search-type:shop-status', 'fab_id');
     const [tempDateRange, setTempDateRange] = useState<DateRange | undefined>(undefined);
     const [isDatePickerOpen, setIsDatePickerOpen] = useState(false);
-    const [fabTypeFilter, setFabTypeFilter] = useState<string>('all');
     const [expanded, setExpanded] = useState<ExpandedState>({});
-    const [itemsPerPage, setItemsPerPage] = useState<number>(25);
-    const [currentPage, setCurrentPage] = useState<number>(1);
 
     // collapsed state for month groups and day groups
     const [collapsedMonths, setCollapsedMonths] = useState<Set<string>>(new Set());
     const [collapsedDays, setCollapsedDays] = useState<Set<string>>(new Set());
 
-    const { pagination, setPagination, searchQuery, setSearchQuery, dateRange, setDateRange } = tableState;
+    const {
+        pagination, setPagination, searchQuery, setSearchQuery, dateRange, setDateRange, fabTypeFilter, setFabTypeFilter,
+    } = tableState;
+    const itemsPerPage = pagination.pageSize;
+    const currentPage = pagination.pageIndex + 1;
+    const goToPage = (page: number) => setPagination((previous) => ({ ...previous, pageIndex: page - 1 }));
 
     // ─── Sync tempDateRange with persisted dateRange ──────────────────────────────────
     useEffect(() => {
         setTempDateRange(dateRange);
     }, [dateRange]);
 
-    useEffect(() => {
-        setCurrentPage(pagination.pageIndex + 1);
-        setItemsPerPage(pagination.pageSize);
-    }, [pagination]);
-
     const [noteDialogFabId, setNoteDialogFabId] = useState<string | null>(null);
 
-    const queryParams = useMemo(() => ({
-        current_stage: 'shop',
-        skip: (currentPage - 1) * itemsPerPage,
-        limit: itemsPerPage,
-        // plan_view: 'all',
-        ...(searchQuery && { search: searchQuery }),
-        ...(fabTypeFilter !== 'all' && { fab_type: fabTypeFilter }),
-        ...(searchType && { type: searchType }),
-    }), [searchQuery, fabTypeFilter, currentPage, itemsPerPage]);
+    const queryParams = useMemo(() => {
+        const days = pickedDays(dateRange);
+        return {
+            current_stage: 'shop',
+            // Each day's FABs together, so the month and day groups run on from page to page.
+            group_by: 'shop_est_completion_date',
+            skip: pagination.pageIndex * pagination.pageSize,
+            limit: pagination.pageSize,
+            ...(searchQuery && { search: searchQuery, type: searchType }),
+            ...(fabTypeFilter !== 'all' && { fab_type: fabTypeFilter }),
+            ...(days.start && { shop_est_start: days.start, shop_est_end: days.end }),
+            ...fabListSort(sorting, FAB_LIST_TABLES.shopStatus.sortKeys),
+        };
+    }, [searchQuery, searchType, fabTypeFilter, dateRange, pagination, sorting]);
+    // "Export CSV > All pages": the same search, filters and order as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.shopStatus, fabListRequestParams(queryParams)),
+        [queryParams],
+    );
 
     // Poll so timers started or paused by operators show up without a reload.
     const { data: fabsData, isLoading: isApiLoading, refetch: refetchFabs, fulfilledTimeStamp: fabsReceivedAt } = useGetFabsQuery(queryParams);
@@ -500,198 +369,11 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
         }
     };
 
-    // ------------------ Transform API data → ShopStatusRow tree ------------------
-    const tableData: ShopStatusRow[] = useMemo(() => {
-        return fabs.map((fab: any): ShopStatusRow => {
-            const rawDate = fab.shop_est_completion_date;
-            const dayKey = rawDate ? safeFormatDate(rawDate, 'yyyy-MM-dd') : 'unscheduled';
-            const monthKey = rawDate ? safeFormatDate(rawDate, 'yyyy-MM') : 'unscheduled';
-
-            const getPlanPercent = (sectionId: number): number => {
-                const plan = (fab.plans || []).find((p: any) => p.planning_section_id === sectionId);
-                return plan?.work_percentage || 0;
-            };
-
-            const buildProgress = (sectionId: number): StageProgress => {
-                const info = getStageInfo(sectionId);
-                const unit = info?.unit || 'SF';
-                const total = getTotalForStage(fab, sectionId);
-                const percent = getPlanPercent(sectionId);
-                return { completed: total * (percent / 100), percent, total, unit };
-            };
-
-            const fabData: ShopStatusFab = {
-                fab_id: String(fab.id),
-                fab_type: fab.fab_type || 'N/A',
-                job_no: fab.job_details?.job_number || 'N/A',
-                job_id: fab.job_details?.id || undefined,
-                job_name: fab.job_details?.name || 'N/A',
-                acct_name: fab.account_name,
-                input_area: fab.input_area,
-                stone_type_name: fab.stone_type_name,
-                stone_color_name: fab.stone_color_name,
-                stone_thickness_value: fab.stone_thickness_value,
-                edge_name: fab.edge_name,
-                pieces: fab.no_of_pieces || 0,
-                total_sq_ft: fab.total_sqft || 0,
-                wj_total: fab.wj_linft || 0,
-                edging_total: fab.edging_linft || 0,
-                miter_total: fab.miter_linft || 0,
-                cnc_total: fab.cnc_linft || 0,
-                cut_progress: buildProgress(7),
-                wj_progress: buildProgress(8),
-                edging_progress: buildProgress(9),
-                miter_progress: buildProgress(2),
-                cnc_progress: buildProgress(1),
-                touchup_progress: buildProgress(6),
-                shop_est_completion_date: fab.shop_est_completion_date,
-                cut_date_scheduled: firstCutPlan(fab.plans || [])?.scheduled_start_date ?? undefined,
-                install_date: fab.install_details?.scheduled_install_date || null,
-                percent_complete: fab.percentage_completion || 0,
-                notes: fab.notes ? (Array.isArray(fab.notes) ? fab.notes.join(', ') : fab.notes) : null,
-                has_pending_shop_revision: !!fab.has_pending_shop_revision,
-                needs_shop_est_date: !!fab.needs_shop_est_date,
-                plans: fab.plans || [],
-                date_group: dayKey,
-                month_group: monthKey,
-                shop_date_schedule: fab.shop_date_schedule,
-            };
-
-            const subRows: ShopStatusRow[] = (fab.plans || []).map((plan: any): ShopStatusRow => {
-                const stageInfo = getStageInfo(plan.planning_section_id);
-                return {
-                    type: 'plan',
-                    fab_id: String(fab.id),
-                    plan: {
-                        plan_id: plan.id,
-                        planning_section_id: plan.planning_section_id,
-                        plan_name: plan.plan_name || stageInfo?.name?.toUpperCase() || 'PLAN',
-                        workstation_name: plan.workstation_name || '-',
-                        operator_name: plan.operator_name || '-',
-                        estimated_hours: plan.estimated_hours || 0,
-                        scheduled_start_date: plan.scheduled_start_date,
-                        work_percentage: plan.work_percentage || 0,
-                        notes: plan.notes,
-                        operator_id: plan.operator_id,
-                        workstation_id: plan.workstation_id,
-                        timer: plan.timer,
-                    },
-                    stage_total: getTotalForStage(fab, plan.planning_section_id),
-                    stage_unit: stageInfo?.unit || 'SF',
-                    stage_percent: plan.work_percentage || 0,
-                    date_group: dayKey,
-                    subRows: [],
-                };
-            });
-
-            return { type: 'fab', data: fabData, subRows };
-        });
-    }, [fabs]);
-
-    // ------------------ Client-side Filtering (with UTC‑safe date parsing) ------------------
-    const filteredData = useMemo(() => {
-        let result = tableData;
-        if (searchQuery) {
-            const q = searchQuery.toLowerCase();
-            result = result.filter(r =>
-                r.type === 'fab' && (
-                    r.data.job_no.toLowerCase().includes(q) ||
-                    r.data.fab_id.toLowerCase().includes(q) ||
-                    (r.data.acct_name && r.data.acct_name.toLowerCase().includes(q)) ||
-                    (r.data.job_name && r.data.job_name.toLowerCase().includes(q))
-                )
-            );
-        }
-        if (fabTypeFilter !== 'all') {
-            result = result.filter(r =>
-                r.type === 'fab' && r.data.fab_type.toLowerCase() === fabTypeFilter.toLowerCase()
-            );
-        }
-        if (dateRange?.from && dateRange?.to) {
-            const start = startOfDay(dateRange.from);
-            const end = startOfDay(dateRange.to);
-            end.setHours(23, 59, 59, 999);
-            result = result.filter(r => {
-                if (r.type !== 'fab' || !r.data.shop_est_completion_date) return false;
-                const d = parseISO(r.data.shop_est_completion_date);
-                return d >= start && d <= end;
-            });
-        }
-        return result;
-    }, [tableData, searchQuery, fabTypeFilter, dateRange]);
-
-    // ------------------ Build two-level month → day grouping (with UTC‑safe parsing) ------------------
-    const monthGroups = useMemo((): MonthGroup[] => {
-        const monthMap = new Map<string, Map<string, ShopStatusRow[]>>();
-
-        filteredData.forEach(row => {
-            if (row.type !== 'fab') return;
-            const mk = row.data.month_group;
-            const dk = row.data.date_group;
-            if (!monthMap.has(mk)) monthMap.set(mk, new Map());
-            const dayMap = monthMap.get(mk)!;
-            if (!dayMap.has(dk)) dayMap.set(dk, []);
-            dayMap.get(dk)!.push(row);
-        });
-
-        const sortedMonthKeys = Array.from(monthMap.keys()).sort((a, b) => {
-            if (a === 'unscheduled') return 1;
-            if (b === 'unscheduled') return -1;
-            return a.localeCompare(b);
-        });
-
-        return sortedMonthKeys.map(mk => {
-            const dayMap = monthMap.get(mk)!;
-            const sortedDayKeys = Array.from(dayMap.keys()).sort((a, b) => {
-                if (a === 'unscheduled') return 1;
-                if (b === 'unscheduled') return -1;
-                return a.localeCompare(b);
-            });
-
-            let monthTotals = emptyTotals();
-
-            const days: DayGroup[] = sortedDayKeys.map(dk => {
-                const parents = dayMap.get(dk)!;
-                let dayTotals = emptyTotals();
-                parents.forEach(p => {
-                    if (p.type === 'fab') dayTotals = addToTotals(dayTotals, p.data);
-                });
-                monthTotals = {
-                    pieces: monthTotals.pieces + dayTotals.pieces,
-                    sqft: monthTotals.sqft + dayTotals.sqft,
-                    wj: monthTotals.wj + dayTotals.wj,
-                    edging: monthTotals.edging + dayTotals.edging,
-                    miter: monthTotals.miter + dayTotals.miter,
-                    cnc: monthTotals.cnc + dayTotals.cnc,
-                };
-
-                // ── UTC‑safe day display ──
-                const dayDisplay = dk !== 'unscheduled'
-                    ? format(parseISO(dk), 'EEE MM/dd/yyyy')
-                    : '';
-
-                return { dayKey: dk, dayDisplay, parents, totals: dayTotals };
-            });
-
-            // ── UTC‑safe month display ──
-            const monthDisplay = mk !== 'unscheduled'
-                ? format(parseISO(mk + '-01'), 'MMMM yyyy').toUpperCase()
-                : 'UNSCHEDULED';
-
-            return { monthKey: mk, monthDisplay, days, totals: monthTotals };
-        });
-    }, [filteredData]);
-
-    // ------------------ Overall totals ------------------
-    const overallTotals = useMemo((): GroupTotals => {
-        return filteredData.reduce((acc, row) => {
-            if (row.type !== 'fab') return acc;
-            return addToTotals(acc, row.data);
-        }, emptyTotals());
-    }, [filteredData]);
+    const tableData = useMemo(() => shopStatusRows(fabs), [fabs]);
+    const monthGroups = useMemo(() => shopStatusGroups(tableData), [tableData]);
 
     // ------------------ Column Definitions ------------------
-    const columns = useMemo<ColumnDef<ShopStatusRow>[]>(() => [
+    const columns = useMemo<ColumnDef<ShopStatusRow>[]>(() => serverSortableOnly([
         {
             id: 'expander',
             header: () => null,
@@ -738,8 +420,9 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
                     if (row.type === 'plan') {
                         return `${row.plan.plan_name} · ${row.plan.workstation_name} · ${row.plan.operator_name}`;
                     }
-                    if (row.data.needs_shop_est_date && !row.data.shop_est_completion_date) return 'Date needed';
-                    return '';
+                    // The file has no day headings, so each FAB carries its date.
+                    if (row.data.shop_est_completion_date) return safeFormatDate(row.data.shop_est_completion_date, 'MM/dd/yyyy');
+                    return row.data.needs_shop_est_date ? 'Date needed' : '';
                 },
             },
         },
@@ -1141,7 +824,7 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
                 },
             },
         },
-    ], [canAddNote, canControlTimers, busyPlanId, handleTimerAction]);
+    ]), [canAddNote, canControlTimers, busyPlanId, handleTimerAction]);
 
     // ------------------ Table Instance ------------------
     // FAB columns start locked on the left so they stay in view when scrolling right;
@@ -1149,12 +832,12 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
     const pinning = useColumnPinning('shop-status', ['expander', 'actions', 'fab_id', 'job_no']);
     const table = useReactTable({
         columns,
-        data: filteredData,
+        data: tableData as ShopStatusRow[],
         pageCount: Math.ceil(totalRecords / itemsPerPage),
         getRowId: (row) =>
             row.type === 'fab' ? row.data.fab_id : `plan-${row.fab_id}-${row.plan.plan_id}`,
         state: {
-            pagination: { pageIndex: currentPage - 1, pageSize: itemsPerPage },
+            pagination,
             sorting,
             expanded,
             columnPinning: pinning.columnPinning,
@@ -1162,14 +845,13 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
         onColumnPinningChange: pinning.onColumnPinningChange,
         columnResizeMode: 'onEnd',
         enableColumnResizing: true,
-        onPaginationChange: (updater) => {
-            const next = typeof updater === 'function'
-                ? updater({ pageIndex: currentPage - 1, pageSize: itemsPerPage })
-                : updater;
-            setCurrentPage(next.pageIndex + 1);
-            setItemsPerPage(next.pageSize);
+        onPaginationChange: setPagination,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            // A new order over the whole list starts again from its first page.
+            goToPage(1);
         },
-        onSortingChange: setSorting,
+        manualSorting: true,
         onExpandedChange: setExpanded,
         getCoreRowModel: getCoreRowModel(),
         getFilteredRowModel: getFilteredRowModel(),
@@ -1321,9 +1003,16 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
                         </div>
 
                         <CardToolbar className="flex gap-4">
-                            <Button variant="outline" onClick={() => exportTableToCSV(table, 'shop-status')} disabled={isLoading} className="h-[34px] border-border text-secondary-foreground">
-                                Export CSV
-                            </Button>
+                            {canExport && (
+                                <DataGridExportMenu
+                                    table={table}
+                                    filename="shop-status"
+                                    allPages={exportAll}
+                                    totalRows={totalRecords}
+                                    rowNoun="FAB"
+                                    className="h-[34px] border-border text-secondary-foreground"
+                                />
+                            )}
                         </CardToolbar>
                     </CardHeader>
 
@@ -1391,8 +1080,6 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
 
                                                                 {/* ── FAB rows for this day ── */}
                                                                 {!dayCollapsed && dayGroup.parents.map(parent => {
-                                                                    if (parent.type !== 'fab') return null;
-
                                                                     const parentRow = table.getRowModel().rows.find(
                                                                         r => r.original.type === 'fab' && r.original.data.fab_id === parent.data.fab_id
                                                                     );
@@ -1472,7 +1159,7 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
                                             );
                                         })}
 
-                                        {filteredData.length === 0 && (
+                                        {tableData.length === 0 && (
                                             <tr>
                                                 <td colSpan={colCount} className="px-4 py-12 text-center text-sm text-text-foreground">
                                                     No records found.
@@ -1490,7 +1177,7 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
                     <CardFooter className="flex items-center justify-between px-5 py-3 border-t border-border">
                         <div className="flex items-center gap-2">
                             <span className="text-sm text-text-foreground">Show</span>
-                            <Select value={String(itemsPerPage)} onValueChange={(v) => { setItemsPerPage(Number(v)); setCurrentPage(1); }}>
+                            <Select value={String(itemsPerPage)} onValueChange={(v) => setPagination({ pageIndex: 0, pageSize: Number(v) })}>
                                 <SelectTrigger className="h-8 w-[70px] border-border bg-muted text-xs"><SelectValue /></SelectTrigger>
                                 <SelectContent>
                                     <SelectItem value="10">10</SelectItem>
@@ -1505,10 +1192,10 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
                         <div className="flex items-center gap-4">
                             <span className="text-sm text-text-foreground">{startItem}–{endItem} of {totalRecords}</span>
                             <div className="flex items-center gap-1">
-                                <Button variant="ghost" size="icon" className="h-8 w-8" disabled={currentPage === 1} onClick={() => setCurrentPage(1)}>
+                                <Button variant="ghost" size="icon" className="h-8 w-8" disabled={currentPage === 1} onClick={() => goToPage(1)}>
                                     <ChevronLeft className="h-4 w-4" /><ChevronLeft className="h-4 w-4 -ml-3" />
                                 </Button>
-                                <Button variant="ghost" size="icon" className="h-8 w-8" disabled={currentPage === 1} onClick={() => setCurrentPage(p => Math.max(1, p - 1))}>
+                                <Button variant="ghost" size="icon" className="h-8 w-8" disabled={currentPage === 1} onClick={() => goToPage(currentPage - 1)}>
                                     <ChevronLeft className="h-4 w-4" />
                                 </Button>
                                 {pageNumbers.map(page => (
@@ -1517,15 +1204,15 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
                                         variant={currentPage === page ? 'default' : 'ghost'}
                                         size="icon"
                                         className={cn('h-8 w-8 text-sm', currentPage === page ? 'bg-border text-secondary-foreground hover:bg-border' : 'text-text-foreground')}
-                                        onClick={() => setCurrentPage(page)}
+                                        onClick={() => goToPage(page)}
                                     >
                                         {page}
                                     </Button>
                                 ))}
-                                <Button variant="ghost" size="icon" className="h-8 w-8" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))}>
+                                <Button variant="ghost" size="icon" className="h-8 w-8" disabled={currentPage >= totalPages} onClick={() => goToPage(currentPage + 1)}>
                                     <ChevronRight className="h-4 w-4" />
                                 </Button>
-                                <Button variant="ghost" size="icon" className="h-8 w-8" disabled={currentPage >= totalPages} onClick={() => setCurrentPage(totalPages)}>
+                                <Button variant="ghost" size="icon" className="h-8 w-8" disabled={currentPage >= totalPages} onClick={() => goToPage(totalPages)}>
                                     <ChevronRight className="h-4 w-4" /><ChevronRight className="h-4 w-4 -ml-3" />
                                 </Button>
                             </div>

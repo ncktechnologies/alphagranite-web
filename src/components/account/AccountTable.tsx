@@ -31,7 +31,7 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Switch } from '@/components/ui/switch';
 import { Can } from '@/components/permission';
 import { usePermission, useIsSuperAdmin } from '@/hooks/use-permission';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
 import { Account, useGetAccountsAllQuery, useUpdateAccountStatusMutation } from '@/store/api/job';
 import AccountModal from './AccountModal';
 
@@ -205,6 +205,9 @@ export const AccountTable = () => {
     getSortedRowModel: getSortedRowModel(),
   });
 
+  // The page holds every account: "All pages" exports the filtered ones in the order shown.
+  const allRows = table.getPrePaginationRowModel().rows.map((row) => row.original);
+
   const hasFilters = searchQuery.length > 0 || selectedStatus !== 'all';
 
   return (
@@ -260,9 +263,7 @@ export const AccountTable = () => {
               </div>
             </CardHeading>
             <CardToolbar>
-              <Button variant="outline" onClick={() => exportTableToCSV(table, 'accounts')}>
-                Export CSV
-              </Button>
+              <DataGridExportMenu table={table} filename="accounts" allRows={allRows} totalRows={filteredAccounts.length} />
             </CardToolbar>
           </CardHeader>
           <CardTable>
