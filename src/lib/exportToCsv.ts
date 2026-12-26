@@ -6,6 +6,12 @@ type ValueFormatter<T> = (value: any, row: T) => string;
 
 interface ExportOptions<T> {
   currentPageOnly?: boolean;
+  /**
+   * Export every row in the order the table shows them (the column sort the user picked).
+   * For tables that hold their whole list in the browser; without it the rows come out
+   * in the order they were loaded.
+   */
+  inShownOrder?: boolean;
   formatters?: Record<string, ValueFormatter<T>>;
 }
 
@@ -76,16 +82,24 @@ export function downloadCSV(headers: string[], rows: unknown[][], filename: stri
   setTimeout(() => URL.revokeObjectURL(url), 1000);
 }
 
+/** The rows an export writes: the page on screen, or every row that passes the filters. */
+export function exportRowsOf<T>(
+  table: Pick<Table<T>, "getRowModel" | "getFilteredRowModel" | "getPrePaginationRowModel">,
+  { currentPageOnly = false, inShownOrder = false }: Pick<ExportOptions<T>, "currentPageOnly" | "inShownOrder"> = {},
+): Row<T>[] {
+  if (currentPageOnly) return flattenRows(table.getRowModel().rows);
+  // Before paging the rows are filtered and sorted; the filtered model alone is not sorted.
+  return flattenRows((inShownOrder ? table.getPrePaginationRowModel() : table.getFilteredRowModel()).rows);
+}
+
 export function exportTableToCSV<T extends Record<string, any>>(
   table: Table<T>,
   filename: string,
   options?: ExportOptions<T>
 ) {
-  const { currentPageOnly = false, formatters = {} } = options || {};
+  const { formatters = {} } = options || {};
 
-  const rows = flattenRows(
-    currentPageOnly ? table.getRowModel().rows : table.getFilteredRowModel().rows
-  );
+  const rows = exportRowsOf(table, options);
 
   if (!rows || rows.length === 0) {
     toast.warning("No data to export");
