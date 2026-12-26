@@ -119,6 +119,14 @@ export const FAB_LIST_TABLES = {
     columns: ['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'cnc_notes', 'cnc_operator', 'timer_status', 'cnc_ln_ft'],
     sortKeys: { ...FAB_SORT_KEYS, cnc_ln_ft: 'cnc_linft' },
   },
+  installToSchedule: {
+    list: 'install_to_schedule',
+    path: '/fabs/shop-est-completion',
+    columns: ['fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'revenue', 'gp', 'est_completion_date', 'percent_complete', 'install_scheduling_notes', 'shop_status', 'shop_est_completion_date'],
+    // Est Shop Date is not sortable: a FAB without a shop date shows the date its plans end,
+    // which the server cannot order by. With no sort the list is already in shop-date order.
+    sortKeys: { ...FAB_SORT_KEYS, revenue: 'revenue', gp: 'gp' },
+  },
 } satisfies Record<string, FabListTable>;
 
 /** "Export CSV > All pages" for a FAB table: the list's own request plus which table is exporting. */
