@@ -168,7 +168,7 @@ export function FabActivityTab({ fabId }: { fabId: number }) {
 
   return (
     <Card>
-      <CardHeader className="border-b pb-4">
+      <CardHeader className="border-b py-4">
         <CardHeading>
           <CardTitle>Activity</CardTitle>
           <p className="text-sm text-muted-foreground mt-1">

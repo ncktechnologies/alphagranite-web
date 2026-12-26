@@ -391,7 +391,7 @@ export function SalesDetailsPage() {
           {/* ─── NEW: Plans by Stage Card (read‑only) ──────────────────── */}
           {plans.length > 0 && (
             <Card>
-              <CardHeader className="border-b pb-4">
+              <CardHeader className="border-b py-4">
                 <CardHeading>
                   <CardTitle>Plans by Stage</CardTitle>
                   <p className="text-sm text-muted-foreground mt-1">
@@ -421,7 +421,7 @@ export function SalesDetailsPage() {
           {/* ─── Shop Revision History (read‑only) ─────────────────────── */}
           {(fab?.shop_revisions?.length ?? 0) > 0 && (
             <Card>
-              <CardHeader className="border-b pb-4">
+              <CardHeader className="border-b py-4">
                 <CardHeading>
                   <CardTitle>Shop Revision History</CardTitle>
                   <p className="text-sm text-muted-foreground mt-1">
