@@ -4,7 +4,9 @@ import { useLocation, Link, useNavigate } from 'react-router';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
 import { Container } from '@/components/common/container';
-import { useGetFabsQuery, Fab, useGetFabsInSlabSmithPendingQuery } from '@/store/api/job';
+import { fabWidgetRequestParams, useGetFabsQuery, Fab, useGetFabsInSlabSmithPendingQuery } from '@/store/api/job';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useTableState } from '@/hooks/use-table-state';
 import { useDrafterFilter } from '@/hooks/use-drafter-filter';
@@ -122,6 +124,8 @@ const SlabSmithPage = () => {
             skip,
             limit: tableState.pagination.pageSize,
             current_stage: '',
+            // A sorted column is ordered by the server over the whole list; otherwise oldest draft first.
+            ...fabListSort(tableState.sorting, FAB_LIST_TABLES.slabSmith.sortKeys),
         };
         if (tableState.searchQuery) params.search = tableState.searchQuery;
         if (tableState.searchType) params.type = tableState.searchType;
@@ -158,8 +162,14 @@ const SlabSmithPage = () => {
         tableState.salesPersonFilter,
         tableState.dateFilter,
         tableState.dateRange,
+        tableState.sorting,
         salesPersons,
     ]);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.slabSmith, fabWidgetRequestParams(queryParams)),
+        [queryParams],
+    );
 
     // Fetch data with backend pagination and filtering
     const { data, isLoading, isFetching, isError, error, currentData } = useGetFabsInSlabSmithPendingQuery(queryParams);
@@ -267,7 +277,9 @@ const SlabSmithPage = () => {
                         showAssignSlabSmithButton
                         onAssignSlabSmithClick={handleAssignSlabSmithClick}
                         onReassignSlabSmithClick={handleReassignSlabSmithClick}
-                        visibleColumns={['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'slabsmith_completed', 'slabsmith_notes', 'slabsmith_operator', 'timer_status', 'slabsmith_clock_complete']}
+                        visibleColumns={FAB_LIST_TABLES.slabSmith.columns}
+                        serverSortKeys={FAB_LIST_TABLES.slabSmith.sortKeys}
+                        exportAll={exportAll}
                         timerStatusTitle="SlabSmith Status"
                         // 👇 Pass permission props
                         canAddNote={canAddNote}
