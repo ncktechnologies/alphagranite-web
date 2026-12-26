@@ -435,6 +435,23 @@ export const reportApi = createApi({
                 }),
                 invalidatesTags: ["Report"],
             }),
+            // Correct a revision's type / reason from the Revision Analysis report.
+            correctRevision: build.mutation<any, { revision_id: number; data: { revision_type?: string; revision_reason?: string } }>({
+                query: ({ revision_id, data }) => ({
+                    url: `/api/v1/reports/owner/revision-report/revisions/${revision_id}`,
+                    method: "patch",
+                    data,
+                }),
+                invalidatesTags: ["Report"],
+            }),
+            correctShopRevision: build.mutation<any, { shop_revision_id: number; data: { shop_revision_type?: string; revision_note?: string } }>({
+                query: ({ shop_revision_id, data }) => ({
+                    url: `/api/v1/reports/owner/revision-report/shop-revisions/${shop_revision_id}`,
+                    method: "patch",
+                    data,
+                }),
+                invalidatesTags: ["Report"],
+            }),
             updateMonthlyInstallCompletion: build.mutation<any, { fab_id: number; data: any }>({
                 query: ({ fab_id, data }) => ({
                     url: `/api/v1/reports/owner/monthly-install-completion/${fab_id}`,
@@ -517,6 +534,8 @@ export const {
     useGetServiceLevelQuery,
     useGetInstallerRatesQuery,
     useUpdateRedoMutation,
+    useCorrectRevisionMutation,
+    useCorrectShopRevisionMutation,
     useUpdateMonthlyInstallCompletionMutation,
     useUpdateDailyInstallCompletionMutation,
     useUpdateMonthlyCutCompletionMutation,

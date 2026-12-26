@@ -1,6 +1,6 @@
 // pages/reports/RevisionReport.tsx
 import { useSessionState } from '@/hooks/use-session-state';
-import { useMemo, useState } from 'react';
+import { useEffect, useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
 import { DateRange } from 'react-day-picker';
@@ -23,6 +23,8 @@ import { FabInfoCell } from '@/components/common/fabInfo';
 import { Input } from '@/components/ui/input';
 import { isSameFabType, useFabTypeNames } from '@/hooks/use-fab-type-names';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
+import { usePermission } from '@/hooks/use-permission';
+import { RevisionCorrectionModal, type RevisionCorrectionTarget } from './component/RevisionCorrectionModal';
 
 // ─── Fab type color mapping ──────────────────────────────────────────────
 const fabTypeColorMap: Record<string, string> = {
@@ -174,7 +176,38 @@ function buildColumns<T extends Record<string, any>>(
     });
 }
 
+// The fields of a report row the Edit action needs; the rest is only displayed.
+interface RevisionReportRow {
+    revision_id?: number;
+    shop_revision_id?: number;
+    fab_id: number;
+    revision_type?: string | null;
+    revision_reason?: string | null;
+    revision_notes?: string | null;
+    [key: string]: unknown;
+}
+
+// Edit action shown to people with Write access to the report. Its id keeps it out of the CSV.
+function correctionColumn(onEdit: (row: RevisionReportRow) => void): ColumnDef<RevisionReportRow> {
+    return {
+        id: 'actions',
+        header: ({ column }) => <DataGridColumnHeader title="ACTION" column={column} />,
+        size: 80,
+        enableSorting: false,
+        enableHiding: false,
+        cell: ({ row }) => (
+            <Button size="sm" onClick={() => onEdit(row.original)} title="Correct the type or reason">
+                Edit
+            </Button>
+        ),
+    };
+}
+
 export function RevisionReport() {
+    // ─── Correcting a wrongly entered type / reason ────────────────────────
+    const { canUpdate: canCorrect } = usePermission('revision_analysis');
+    const [correctionTarget, setCorrectionTarget] = useState<RevisionCorrectionTarget | null>(null);
+
     // ─── Date mode ──────────────────────────────────────────────────────────
     const [dateMode, setDateMode] = useState<'monthly' | 'custom'>('monthly');
     const currentYear = new Date().getFullYear();
@@ -273,18 +306,56 @@ export function RevisionReport() {
         });
     }, [shopRevisions, shopFabTypeFilter, shopSearchQuery]);
 
-    // Reset pagination when filters or search change
-    useMemo(() => {
+    // Reset pagination when the period, filters or search change. A correction reloads the
+    // same rows, so it keeps the page the corrected row is on.
+    useEffect(() => {
         setSalesPagination(prev => ({ ...prev, pageIndex: 0 }));
-    }, [filteredSalesRevisions]);
+    }, [queryParams, sctFabTypeFilter, sctRevisionTypeFilter, sctSearchQuery]);
 
-    useMemo(() => {
+    useEffect(() => {
         setShopPagination(prev => ({ ...prev, pageIndex: 0 }));
-    }, [filteredShopRevisions]);
+    }, [queryParams, shopFabTypeFilter, shopSearchQuery]);
+
+    // A corrected row can drop out of a filtered list; never leave the table on an empty page.
+    useEffect(() => {
+        const lastPage = Math.max(0, Math.ceil(filteredSalesRevisions.length / salesPagination.pageSize) - 1);
+        if (salesPagination.pageIndex > lastPage) setSalesPagination(prev => ({ ...prev, pageIndex: lastPage }));
+    }, [filteredSalesRevisions.length, salesPagination.pageIndex, salesPagination.pageSize]);
+
+    useEffect(() => {
+        const lastPage = Math.max(0, Math.ceil(filteredShopRevisions.length / shopPagination.pageSize) - 1);
+        if (shopPagination.pageIndex > lastPage) setShopPagination(prev => ({ ...prev, pageIndex: lastPage }));
+    }, [filteredShopRevisions.length, shopPagination.pageIndex, shopPagination.pageSize]);
 
     // ─── Build columns ─────────────────────────────────────────────────────
-    const salesColumns = useMemo(() => buildColumns(filteredSalesRevisions, SALES_COLUMNS), [filteredSalesRevisions]);
-    const shopColumns = useMemo(() => buildColumns(filteredShopRevisions, SHOP_COLUMNS), [filteredShopRevisions]);
+    const salesColumns = useMemo<ColumnDef<RevisionReportRow>[]>(() => {
+        const columns: ColumnDef<RevisionReportRow>[] = buildColumns(filteredSalesRevisions, SALES_COLUMNS);
+        if (!canCorrect || !columns.length) return columns;
+        return [
+            correctionColumn((row) => setCorrectionTarget({
+                kind: 'sales_ct',
+                id: Number(row.revision_id),
+                fabId: row.fab_id,
+                type: row.revision_type ?? null,
+                reason: row.revision_reason ?? null,
+            })),
+            ...columns,
+        ];
+    }, [filteredSalesRevisions, canCorrect]);
+    const shopColumns = useMemo<ColumnDef<RevisionReportRow>[]>(() => {
+        const columns: ColumnDef<RevisionReportRow>[] = buildColumns(filteredShopRevisions, SHOP_COLUMNS);
+        if (!canCorrect || !columns.length) return columns;
+        return [
+            correctionColumn((row) => setCorrectionTarget({
+                kind: 'shop',
+                id: Number(row.shop_revision_id),
+                fabId: row.fab_id,
+                type: row.revision_type ?? null,
+                reason: row.revision_notes ?? null,
+            })),
+            ...columns,
+        ];
+    }, [filteredShopRevisions, canCorrect]);
 
     // ─── Helper for row background colors ──────────────────────────────────
     const getRowAttributes = (row: any) => {
@@ -306,6 +377,7 @@ export function RevisionReport() {
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
+        autoResetPageIndex: false,
         enableColumnResizing: true,
         columnResizeMode: 'onEnd',
         meta: { getRowAttributes },
@@ -320,6 +392,7 @@ export function RevisionReport() {
         getCoreRowModel: getCoreRowModel(),
         getPaginationRowModel: getPaginationRowModel(),
         getSortedRowModel: getSortedRowModel(),
+        autoResetPageIndex: false,
         enableColumnResizing: true,
         columnResizeMode: 'onEnd',
         meta: { getRowAttributes },
@@ -577,6 +650,8 @@ export function RevisionReport() {
                     <div className="text-center py-8 text-text-foreground">No revisions found for the selected period.</div>
                 )}
             </div>
+
+            <RevisionCorrectionModal target={correctionTarget} onClose={() => setCorrectionTarget(null)} />
         </div>
     );
 }

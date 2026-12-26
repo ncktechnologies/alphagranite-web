@@ -51,11 +51,14 @@ export function useAutoRefresh() {
     const timer = window.setInterval(refresh, REFRESH_MS);
     document.addEventListener('visibilitychange', refreshOnReturn);
     window.addEventListener('focus', refreshOnReturn);
+    // iPad Safari restoring a sleeping page from its cache (R24).
+    window.addEventListener('pageshow', refreshOnReturn);
     window.addEventListener('online', refreshOnReturn);
     return () => {
       window.clearInterval(timer);
       document.removeEventListener('visibilitychange', refreshOnReturn);
       window.removeEventListener('focus', refreshOnReturn);
+      window.removeEventListener('pageshow', refreshOnReturn);
       window.removeEventListener('online', refreshOnReturn);
     };
   }, [dispatch]);
