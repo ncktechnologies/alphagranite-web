@@ -87,6 +87,29 @@ export const FAB_LIST_TABLES = {
       sales_person: 'sales_person_name',
     },
   },
+  shopPlanning: {
+    list: 'shop_planning',
+    // Shop Planning shows every column its table defines (headings and formats: lib/shop-planning-rows).
+    columns: ['shop_est_completion_date', 'shop_cut_date_scheduled', 'shop_office_date_scheduled', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'wl_ln_ft', 'wj_miter_lnft', 'sl_ln_ft', 'saw_miter_lnft', 'edging_ln_ft', 'cnc_ln_ft', 'milter_ln_ft', 'total_cut_ln_ft', 'percent_complete', 'fab_type', 'pieces', 'shop_fab_notes'],
+    sortKeys: {
+      shop_est_completion_date: 'shop_est_completion_date',
+      shop_cut_date_scheduled: 'shop_cut_date',
+      shop_office_date_scheduled: 'shop_date_schedule',
+      fab_id: 'fab_id',
+      job_no: 'job_no',
+      total_sq_ft: 'total_sq_ft',
+      wl_ln_ft: 'wj_linft',
+      wj_miter_lnft: 'wj_miter_lnft',
+      sl_ln_ft: 'saw_cut_lnft',
+      saw_miter_lnft: 'saw_miter_lnft',
+      edging_ln_ft: 'edging_linft',
+      cnc_ln_ft: 'cnc_linft',
+      milter_ln_ft: 'miter_linft',
+      total_cut_ln_ft: 'total_cut_lnft',
+      fab_type: 'fab_type',
+      pieces: 'pieces',
+    },
+  },
 } satisfies Record<string, FabListTable>;
 
 /** "Export CSV > All pages" for a FAB table: the list's own request plus which table is exporting. */

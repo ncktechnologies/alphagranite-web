@@ -83,6 +83,11 @@ const CONVERTED_TABLES: ConvertedTable[] = [
     serverSet: `fabs/${FAB_LIST_TABLES.cutList.list}`,
     source: 'src/pages/jobs/roles/production-coordinator/CutListTableWithCalculations.tsx',
   },
+  {
+    name: 'Shop Planning',
+    serverSet: `fabs/${FAB_LIST_TABLES.shopPlanning.list}`,
+    source: 'src/pages/shop/components/table.tsx',
+  },
 ];
 
 /** The column ids a table can put in an export: what it shows, minus the UI-only columns. */
