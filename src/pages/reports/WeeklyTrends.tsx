@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { allRowsForExport, pageOf, sortRows } from '@/lib/whole-list';
 import { cn } from '@/lib/utils';
 import { BackButton } from '@/components/common/BackButton';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
@@ -68,11 +69,9 @@ export function WeeklyTrendsReport() {
     }, [trends]);
 
     // Slice trends for current page
-    const slicedTrends = useMemo(() => {
-        const start = pagination.pageIndex * pagination.pageSize;
-        const end = start + pagination.pageSize;
-        return trends.slice(start, end);
-    }, [trends, pagination.pageIndex, pagination.pageSize]);
+    // The whole list in the order of the sorted column; the table shows one page of it.
+    const sortedRows = useMemo(() => sortRows(trends, sorting), [trends, sorting]);
+    const slicedTrends = useMemo(() => pageOf(sortedRows, pagination), [sortedRows, pagination]);
 
     // Prepends total row to slicedTrends if totals exist (always visible)
     const displayRows = useMemo(() => {
@@ -166,16 +165,24 @@ export function WeeklyTrendsReport() {
 
     ], []);
 
+    // Export CSV > All pages: every row in the order shown, under the totals row.
+    const allRows = useMemo(() => allRowsForExport(displayRows, sortedRows), [displayRows, sortedRows]);
+
     const table = useReactTable({
         columns,
         data: displayRows,
         getRowId: (row) => row.week_start === 'TOTAL' ? 'total' : `${row.week_start}-${row.fabs_created}`,
         state: { pagination, sorting },
         onPaginationChange: setPagination,
-        onSortingChange: setSorting,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            setPagination((current) => ({ ...current, pageIndex: 0 }));
+        },
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         manualPagination: true,
+        // The whole list is sorted before the page is cut from it (sortedRows).
+        manualSorting: true,
         pageCount: Math.ceil(trends.length / pagination.pageSize),
         enableColumnResizing: true,
         columnResizeMode: 'onEnd',
@@ -222,9 +229,7 @@ export function WeeklyTrendsReport() {
                         </PopoverContent>
                     </Popover>
                     {dateRange && <Button variant="ghost" size="sm" onClick={() => setDateRange(undefined)}>Clear</Button>}
-                    <Button variant="outline" onClick={() => exportTableToCSV(table, 'weekly-trends')} className="h-[34px]">
-                        Export CSV
-                    </Button>
+                    <DataGridExportMenu table={table} filename="weekly-trends" allRows={allRows} totalRows={trends.length} className="h-[34px]" />
                     <BackButton/>
                 </div>
             </div>

@@ -3,6 +3,7 @@ import { axiosBaseQuery } from "@/services/axiosBaseQuery";
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { AUTO_REFRESH, autoRefreshUnlessLookup } from "./auto-refresh";
 import { holdReasonParam, type FabHoldInfo } from "@/lib/fab-hold";
+import { wholeList, type WholeList } from "@/lib/load-all-pages";
 
 // const baseUrl = "https://alpha-granite.xyz-ntrinsic.com";
 const baseUrl = `${(import.meta as any).env?.VITE_ALPHA_GRANITE_BASE_URL || ''}`
@@ -1026,6 +1027,55 @@ export function fabListRequestParams(queryParams: FabListParams): Record<string,
     };
 }
 
+/**
+ * The query params of the FAB widgets that have their own endpoint (CNC, SlabSmith, Install
+ * to Schedule, Cost of Stone), shared with the "All pages" CSV export.
+ */
+export function fabWidgetRequestParams(queryParams: FabListParams): Record<string, unknown> {
+    return {
+        skip: queryParams.skip || 0,
+        limit: queryParams.limit || 100,
+        ...assigneeParams(queryParams),
+        // Existing filters
+        ...(queryParams.job_id !== undefined && { job_id: queryParams.job_id }),
+        ...(queryParams.fab_type && { fab_type: queryParams.fab_type }),
+        ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
+        ...(queryParams.templater_id !== undefined && { templater_id: queryParams.templater_id }),
+        ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
+        ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
+        ...(queryParams.installer_id !== undefined && { installer_id: queryParams.installer_id }),
+        // New stage filter
+        ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
+        // Search filter
+        ...(queryParams.search && { search: queryParams.search }),
+        // Schedule date filters
+        // Search type filter (fab_id, job_number, job_name)
+        ...(queryParams.type && { type: queryParams.type }),
+        ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
+        ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
+        ...(queryParams.schedule_status && { schedule_status: queryParams.schedule_status }),
+        // Date filter (predefined periods)
+        ...(queryParams.date_filter && { date_filter: queryParams.date_filter }),
+        // Shop date range filters
+        ...(queryParams.shop_date_start && { shop_date_start: queryParams.shop_date_start }),
+        ...(queryParams.shop_date_end && { shop_date_end: queryParams.shop_date_end }),
+        // Template completion date range filters
+        ...(queryParams.template_completed_start && { template_completed_start: queryParams.template_completed_start }),
+        ...(queryParams.template_completed_end && { template_completed_end: queryParams.template_completed_end }),
+        // Predraft completion date range filters
+        ...(queryParams.predraft_completed_start && { predraft_completed_start: queryParams.predraft_completed_start }),
+        ...(queryParams.predraft_completed_end && { predraft_completed_end: queryParams.predraft_completed_end }),
+        // Draft completion date range filters
+        ...(queryParams.draft_completed_start && { draft_completed_start: queryParams.draft_completed_start }),
+        ...(queryParams.draft_completed_end && { draft_completed_end: queryParams.draft_completed_end }),
+        // SCT completion date range filters
+        ...(queryParams.sct_completed_start && { sct_completed_start: queryParams.sct_completed_start }),
+        ...(queryParams.sct_completed_end && { sct_completed_end: queryParams.sct_completed_end }),
+        ...(queryParams.sort_by && { sort_by: queryParams.sort_by }),
+        ...(queryParams.sort_by && queryParams.sort_dir && { sort_dir: queryParams.sort_dir }),
+    };
+}
+
 export const jobApi = createApi({
     reducerPath: "jobApi",
     baseQuery: axiosBaseQuery({ baseUrl: `${baseUrl}/api/v1` }),
@@ -1204,15 +1254,33 @@ export const jobApi = createApi({
                 providesTags: ["Fab", AUTO_REFRESH],
             }),
 
-            getFabsInFinalProgrammingPending: build.query<Fab[], { drafter_id?: number } | void>({
+            // Every FAB that matches the filters, for a table that sorts, filters and exports in
+            // the browser. getFabs answers one page; this loads them all, in the list's own order.
+            getAllFabs: build.query<WholeList<Fab>, Omit<FabListParams, "skip" | "limit"> | void>({
                 ...searchableListOptions,
-                query: (params) => ({
-                    url: "/stages/final_programming/pending",
-                    method: "get",
-                    // The drafter shown in the table (latest drafting assignee); 0 = no drafter assigned
-                    ...(params && params.drafter_id !== undefined && { params: { drafter_id: params.drafter_id } }),
-                }),
-                transformResponse: (response: any) => response.data || response,
+                queryFn: (params, _api, _extraOptions, baseQuery) =>
+                    wholeList<Fab>(baseQuery, (skip, limit) => ({
+                        url: "/fabs",
+                        method: "get",
+                        params: fabListRequestParams({ ...(params || {}), skip, limit }),
+                    })),
+                providesTags: ["Fab", AUTO_REFRESH],
+            }),
+            // The page sorts, filters and exports in the browser, so it needs the whole list:
+            // the endpoint hands out 100 FABs unless asked for the next page.
+            getFabsInFinalProgrammingPending: build.query<WholeList<Fab>, { drafter_id?: number } | void>({
+                ...searchableListOptions,
+                queryFn: (params, _api, _extraOptions, baseQuery) =>
+                    wholeList<Fab>(baseQuery, (skip, limit) => ({
+                        url: "/stages/final_programming/pending",
+                        method: "get",
+                        params: {
+                            skip,
+                            limit,
+                            // The drafter shown in the table (latest drafting assignee); 0 = no drafter assigned
+                            ...(params && params.drafter_id !== undefined && { drafter_id: params.drafter_id }),
+                        },
+                    })),
                 providesTags: ["Fab", AUTO_REFRESH],
             }),
             getFabsInSlabSmithPending: build.query<{ data: Fab[]; total: number }, FabListParams | void>({
@@ -1222,46 +1290,7 @@ export const jobApi = createApi({
                     return {
                         url: "/stages/slabsmith/pending",
                         method: "get",
-                        params: {
-                            skip: queryParams.skip || 0,
-                            limit: queryParams.limit || 100,
-                            ...assigneeParams(queryParams),
-                            // Existing filters
-                            ...(queryParams.job_id !== undefined && { job_id: queryParams.job_id }),
-                            ...(queryParams.fab_type && { fab_type: queryParams.fab_type }),
-                            ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
-                            ...(queryParams.templater_id !== undefined && { templater_id: queryParams.templater_id }),
-                            ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
-                            ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
-                            // New stage filter
-                            ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
-                            // Search filter
-                            ...(queryParams.search && { search: queryParams.search }),
-                            // Search type filter (fab_id, job_number, job_name)
-                            ...(queryParams.type && { type: queryParams.type }),
-
-                            // Schedule date filters
-                            ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
-                            ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
-                            ...(queryParams.schedule_status && { schedule_status: queryParams.schedule_status }),
-                            // Date filter (predefined periods)
-                            ...(queryParams.date_filter && { date_filter: queryParams.date_filter }),
-                            // Shop date range filters
-                            ...(queryParams.shop_date_start && { shop_date_start: queryParams.shop_date_start }),
-                            ...(queryParams.shop_date_end && { shop_date_end: queryParams.shop_date_end }),
-                            // Template completion date range filters
-                            ...(queryParams.template_completed_start && { template_completed_start: queryParams.template_completed_start }),
-                            ...(queryParams.template_completed_end && { template_completed_end: queryParams.template_completed_end }),
-                            // Predraft completion date range filters
-                            ...(queryParams.predraft_completed_start && { predraft_completed_start: queryParams.predraft_completed_start }),
-                            ...(queryParams.predraft_completed_end && { predraft_completed_end: queryParams.predraft_completed_end }),
-                            // Draft completion date range filters
-                            ...(queryParams.draft_completed_start && { draft_completed_start: queryParams.draft_completed_start }),
-                            ...(queryParams.draft_completed_end && { draft_completed_end: queryParams.draft_completed_end }),
-                            // SCT completion date range filters
-                            ...(queryParams.sct_completed_start && { sct_completed_start: queryParams.sct_completed_start }),
-                            ...(queryParams.sct_completed_end && { sct_completed_end: queryParams.sct_completed_end }),
-                        }
+                        params: fabWidgetRequestParams(queryParams),
                     };
                 },
                 transformResponse: (response: any) => response.data || response,
@@ -1324,45 +1353,7 @@ export const jobApi = createApi({
                     return {
                         url: "/fabs/shop-est-completion",
                         method: "get",
-                        params: {
-                            skip: queryParams.skip || 0,
-                            limit: queryParams.limit || 100,
-                            // Existing filters
-                            ...(queryParams.job_id !== undefined && { job_id: queryParams.job_id }),
-                            ...(queryParams.fab_type && { fab_type: queryParams.fab_type }),
-                            ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
-                            ...(queryParams.templater_id !== undefined && { templater_id: queryParams.templater_id }),
-                            ...(queryParams.installer_id !== undefined && { installer_id: queryParams.installer_id }),
-                            ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
-                            ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
-                            // New stage filter
-                            ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
-                            // Search filter
-                            ...(queryParams.search && { search: queryParams.search }),
-                            // Schedule date filters
-                            // Search type filter (fab_id, job_number, job_name)
-                            ...(queryParams.type && { type: queryParams.type }),
-                            ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
-                            ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
-                            ...(queryParams.schedule_status && { schedule_status: queryParams.schedule_status }),
-                            // Date filter (predefined periods)
-                            ...(queryParams.date_filter && { date_filter: queryParams.date_filter }),
-                            // Shop date range filters
-                            ...(queryParams.shop_date_start && { shop_date_start: queryParams.shop_date_start }),
-                            ...(queryParams.shop_date_end && { shop_date_end: queryParams.shop_date_end }),
-                            // Template completion date range filters
-                            ...(queryParams.template_completed_start && { template_completed_start: queryParams.template_completed_start }),
-                            ...(queryParams.template_completed_end && { template_completed_end: queryParams.template_completed_end }),
-                            // Predraft completion date range filters
-                            ...(queryParams.predraft_completed_start && { predraft_completed_start: queryParams.predraft_completed_start }),
-                            ...(queryParams.predraft_completed_end && { predraft_completed_end: queryParams.predraft_completed_end }),
-                            // Draft completion date range filters
-                            ...(queryParams.draft_completed_start && { draft_completed_start: queryParams.draft_completed_start }),
-                            ...(queryParams.draft_completed_end && { draft_completed_end: queryParams.draft_completed_end }),
-                            // SCT completion date range filters
-                            ...(queryParams.sct_completed_start && { sct_completed_start: queryParams.sct_completed_start }),
-                            ...(queryParams.sct_completed_end && { sct_completed_end: queryParams.sct_completed_end }),
-                        }
+                        params: fabWidgetRequestParams(queryParams),
                     };
                 },
                 transformResponse: (response: any) => response.data || response,
@@ -1375,45 +1366,7 @@ export const jobApi = createApi({
                     return {
                         url: "/fabs/cnc-widget",
                         method: "get",
-                        params: {
-                            skip: queryParams.skip || 0,
-                            limit: queryParams.limit || 100,
-                            ...assigneeParams(queryParams),
-                            // Existing filters
-                            ...(queryParams.job_id !== undefined && { job_id: queryParams.job_id }),
-                            ...(queryParams.fab_type && { fab_type: queryParams.fab_type }),
-                            ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
-                            ...(queryParams.templater_id !== undefined && { templater_id: queryParams.templater_id }),
-                            ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
-                            ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
-                            // New stage filter
-                            ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
-                            // Search filter
-                            ...(queryParams.search && { search: queryParams.search }),
-                            // Schedule date filters
-                            // Search type filter (fab_id, job_number, job_name)
-                            ...(queryParams.type && { type: queryParams.type }),
-                            ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
-                            ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
-                            ...(queryParams.schedule_status && { schedule_status: queryParams.schedule_status }),
-                            // Date filter (predefined periods)
-                            ...(queryParams.date_filter && { date_filter: queryParams.date_filter }),
-                            // Shop date range filters
-                            ...(queryParams.shop_date_start && { shop_date_start: queryParams.shop_date_start }),
-                            ...(queryParams.shop_date_end && { shop_date_end: queryParams.shop_date_end }),
-                            // Template completion date range filters
-                            ...(queryParams.template_completed_start && { template_completed_start: queryParams.template_completed_start }),
-                            ...(queryParams.template_completed_end && { template_completed_end: queryParams.template_completed_end }),
-                            // Predraft completion date range filters
-                            ...(queryParams.predraft_completed_start && { predraft_completed_start: queryParams.predraft_completed_start }),
-                            ...(queryParams.predraft_completed_end && { predraft_completed_end: queryParams.predraft_completed_end }),
-                            // Draft completion date range filters
-                            ...(queryParams.draft_completed_start && { draft_completed_start: queryParams.draft_completed_start }),
-                            ...(queryParams.draft_completed_end && { draft_completed_end: queryParams.draft_completed_end }),
-                            // SCT completion date range filters
-                            ...(queryParams.sct_completed_start && { sct_completed_start: queryParams.sct_completed_start }),
-                            ...(queryParams.sct_completed_end && { sct_completed_end: queryParams.sct_completed_end }),
-                        }
+                        params: fabWidgetRequestParams(queryParams),
                     };
                 },
                 transformResponse: (response: any) => response.data || response,
@@ -1426,44 +1379,7 @@ export const jobApi = createApi({
                     return {
                         url: "/fabs/cost-of-stone",
                         method: "get",
-                        params: {
-                            skip: queryParams.skip || 0,
-                            limit: queryParams.limit || 100,
-                            // Existing filters
-                            ...(queryParams.job_id !== undefined && { job_id: queryParams.job_id }),
-                            ...(queryParams.fab_type && { fab_type: queryParams.fab_type }),
-                            ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
-                            ...(queryParams.templater_id !== undefined && { templater_id: queryParams.templater_id }),
-                            ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
-                            ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
-                            // New stage filter
-                            ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
-                            // Search filter
-                            ...(queryParams.search && { search: queryParams.search }),
-                            // Schedule date filters
-                            // Search type filter (fab_id, job_number, job_name)
-                            ...(queryParams.type && { type: queryParams.type }),
-                            ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
-                            ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
-                            ...(queryParams.schedule_status && { schedule_status: queryParams.schedule_status }),
-                            // Date filter (predefined periods)
-                            ...(queryParams.date_filter && { date_filter: queryParams.date_filter }),
-                            // Shop date range filters
-                            ...(queryParams.shop_date_start && { shop_date_start: queryParams.shop_date_start }),
-                            ...(queryParams.shop_date_end && { shop_date_end: queryParams.shop_date_end }),
-                            // Template completion date range filters
-                            ...(queryParams.template_completed_start && { template_completed_start: queryParams.template_completed_start }),
-                            ...(queryParams.template_completed_end && { template_completed_end: queryParams.template_completed_end }),
-                            // Predraft completion date range filters
-                            ...(queryParams.predraft_completed_start && { predraft_completed_start: queryParams.predraft_completed_start }),
-                            ...(queryParams.predraft_completed_end && { predraft_completed_end: queryParams.predraft_completed_end }),
-                            // Draft completion date range filters
-                            ...(queryParams.draft_completed_start && { draft_completed_start: queryParams.draft_completed_start }),
-                            ...(queryParams.draft_completed_end && { draft_completed_end: queryParams.draft_completed_end }),
-                            // SCT completion date range filters
-                            ...(queryParams.sct_completed_start && { sct_completed_start: queryParams.sct_completed_start }),
-                            ...(queryParams.sct_completed_end && { sct_completed_end: queryParams.sct_completed_end }),
-                        }
+                        params: fabWidgetRequestParams(queryParams),
                     };
                 },
                 transformResponse: (response: any) => response.data || response,
@@ -2802,6 +2718,7 @@ export const {
     useUpdateJobMutation,
     useDeleteJobMutation,
     useGetFabsQuery,
+    useGetAllFabsQuery,
     useGetFabsCncQuery,
     useGetFabByIdQuery,
     useGetFabsByJobQuery,

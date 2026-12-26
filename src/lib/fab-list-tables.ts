@@ -4,7 +4,8 @@ import type { SortKeys } from './table-export';
 /**
  * The FAB tables that sort and export over the whole list (SOW M1 T1-T3), in one place:
  * which columns each shows, which of them the server can sort, and the name the server
- * exports the table under (GET /fabs?list=...).
+ * exports the table under (GET /fabs?list=...). A widget with its own endpoint names it
+ * in `path`; that endpoint has one column set, so `list` only picks it in the tests.
  *
  * The pages read their columns from here, and server-export-columns.test.ts checks every
  * column listed here against the server's column set for that list, so a column added to
@@ -18,6 +19,8 @@ export interface FabListTable {
   columns: string[];
   /** Column id -> the name GET /fabs sorts it by. Other columns have their sort control off. */
   sortKeys: SortKeys;
+  /** The list endpoint when it is not GET /fabs. */
+  path?: string;
 }
 
 export const FAB_LIST_TABLES = {
@@ -87,9 +90,60 @@ export const FAB_LIST_TABLES = {
       sales_person: 'sales_person_name',
     },
   },
+  shopPlanning: {
+    list: 'shop_planning',
+    // Shop Planning shows every column its table defines (headings and formats: lib/shop-planning-rows).
+    columns: ['shop_est_completion_date', 'shop_cut_date_scheduled', 'shop_office_date_scheduled', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'wl_ln_ft', 'wj_miter_lnft', 'sl_ln_ft', 'saw_miter_lnft', 'edging_ln_ft', 'cnc_ln_ft', 'milter_ln_ft', 'total_cut_ln_ft', 'percent_complete', 'fab_type', 'pieces', 'shop_fab_notes'],
+    sortKeys: {
+      shop_est_completion_date: 'shop_est_completion_date',
+      shop_cut_date_scheduled: 'shop_cut_date',
+      shop_office_date_scheduled: 'shop_date_schedule',
+      fab_id: 'fab_id',
+      job_no: 'job_no',
+      total_sq_ft: 'total_sq_ft',
+      wl_ln_ft: 'wj_linft',
+      wj_miter_lnft: 'wj_miter_lnft',
+      sl_ln_ft: 'saw_cut_lnft',
+      saw_miter_lnft: 'saw_miter_lnft',
+      edging_ln_ft: 'edging_linft',
+      cnc_ln_ft: 'cnc_linft',
+      milter_ln_ft: 'miter_linft',
+      total_cut_ln_ft: 'total_cut_lnft',
+      fab_type: 'fab_type',
+      pieces: 'pieces',
+    },
+  },
+  cnc: {
+    list: 'cnc',
+    path: '/fabs/cnc-widget',
+    columns: ['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'cnc_notes', 'cnc_operator', 'timer_status', 'cnc_ln_ft'],
+    sortKeys: { ...FAB_SORT_KEYS, cnc_ln_ft: 'cnc_linft' },
+  },
+  slabSmith: {
+    list: 'slabsmith',
+    path: '/stages/slabsmith/pending',
+    columns: ['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'slabsmith_completed', 'slabsmith_notes', 'slabsmith_operator', 'timer_status', 'slabsmith_clock_complete'],
+    sortKeys: FAB_SORT_KEYS,
+  },
+  installToSchedule: {
+    list: 'install_to_schedule',
+    path: '/fabs/shop-est-completion',
+    columns: ['fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'revenue', 'gp', 'est_completion_date', 'percent_complete', 'install_scheduling_notes', 'shop_status', 'shop_est_completion_date'],
+    // Est Shop Date is not sortable: a FAB without a shop date shows the date its plans end,
+    // which the server cannot order by. With no sort the list is already in shop-date order.
+    sortKeys: { ...FAB_SORT_KEYS, revenue: 'revenue', gp: 'gp' },
+  },
+  costOfStone: {
+    list: 'cost_of_stone',
+    path: '/fabs/cost-of-stone',
+    columns: ['fab_type', 'fab_id', 'job_no', 'fab_info', 'total_sq_ft', 'revenue', 'stone_cost'],
+    // ON HOLD and Cost Of Stone read the same on every row of this queue, so they are not sortable.
+    sortKeys: { fab_type: 'fab_type', fab_id: 'fab_id', job_no: 'job_no', total_sq_ft: 'total_sq_ft', revenue: 'revenue' },
+  },
 } satisfies Record<string, FabListTable>;
 
 /** "Export CSV > All pages" for a FAB table: the list's own request plus which table is exporting. */
 export function fabListExport(table: FabListTable, requestParams: Record<string, unknown>) {
+  if (table.path) return { path: table.path, params: requestParams };
   return { path: '/fabs', params: requestParams, extra: { list: table.list } };
 }

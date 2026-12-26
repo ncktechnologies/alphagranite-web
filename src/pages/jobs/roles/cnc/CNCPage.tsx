@@ -5,7 +5,9 @@ import { useNavigate } from 'react-router';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
 import { Container } from '@/components/common/container';
-import { useGetFabsQuery, Fab, useGetFabsCncQuery } from '@/store/api/job';
+import { fabWidgetRequestParams, useGetFabsQuery, Fab, useGetFabsCncQuery } from '@/store/api/job';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useTableState } from '@/hooks/use-table-state';
 import { useDrafterFilter } from '@/hooks/use-drafter-filter';
@@ -98,6 +100,8 @@ const CNCPage = () => {
             skip,
             limit: tableState.pagination.pageSize,
             current_stage: '',
+            // A sorted column is ordered by the server over the whole list; otherwise the list's own order.
+            ...fabListSort(tableState.sorting, FAB_LIST_TABLES.cnc.sortKeys),
         };
         if (tableState.searchQuery) params.search = tableState.searchQuery;
         if (tableState.searchType) params.type = tableState.searchType;
@@ -133,10 +137,16 @@ const CNCPage = () => {
         tableState.salesPersonFilter,
         tableState.dateFilter,
         tableState.dateRange,
+        tableState.sorting,
         salesPersons,
     ]);
 
     const { data, isFetching, currentData } = useGetFabsCncQuery(queryParams);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.cnc, fabWidgetRequestParams(queryParams)),
+        [queryParams],
+    );
 
     const [selectedRows, setSelectedRows] = useState<string[]>([]);
     const [showAssignModal, setShowAssignModal] = useState(false);
@@ -209,17 +219,9 @@ const CNCPage = () => {
                 onAssignCNCClick={handleAssignCNCClick}
                 onReassignCNCClick={handleReassignCNCClick}
                 noteStage='cnc'
-                visibleColumns={[
-                    'date',
-                    'fab_type',
-                    'fab_id',
-                    'job_no',
-                    'fab_info',
-                    'cnc_notes',
-                    'cnc_operator',
-                    'timer_status',
-                    'cnc_ln_ft'
-                ]}
+                visibleColumns={FAB_LIST_TABLES.cnc.columns}
+                serverSortKeys={FAB_LIST_TABLES.cnc.sortKeys}
+                exportAll={exportAll}
                 timerStatusTitle="CNC Status"
                 
                 canAddNote={canAddNote}

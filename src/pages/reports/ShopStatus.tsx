@@ -13,7 +13,8 @@ import { Button } from '@/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { Calendar } from '@/components/ui/calendar';
 import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { allRowsForExport, pageOf, sortRows } from '@/lib/whole-list';
 import { cn } from '@/lib/utils';
 import { BackButton } from '@/components/common/BackButton';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
@@ -63,11 +64,9 @@ export function ShopStatusReport() {
     }, [stageData]);
 
     // Slice stageData for current page
-    const slicedData = useMemo(() => {
-        const start = pagination.pageIndex * pagination.pageSize;
-        const end = start + pagination.pageSize;
-        return stageData.slice(start, end);
-    }, [stageData, pagination.pageIndex, pagination.pageSize]);
+    // The whole list in the order of the sorted column; the table shows one page of it.
+    const sortedRows = useMemo(() => sortRows(stageData, sorting), [stageData, sorting]);
+    const slicedData = useMemo(() => pageOf(sortedRows, pagination), [sortedRows, pagination]);
 
     // Prepend total row to slicedData (visible on every page)
     const displayRows = useMemo(() => {
@@ -124,16 +123,24 @@ export function ShopStatusReport() {
         },
     ], []);
 
+    // Export CSV > All pages: every row in the order shown, under the totals row.
+    const allRows = useMemo(() => allRowsForExport(displayRows, sortedRows), [displayRows, sortedRows]);
+
     const table = useReactTable({
         columns,
         data: displayRows,
         getRowId: (row) => row.stage === 'TOTAL' ? 'total' : row.stage,
         state: { pagination, sorting },
         onPaginationChange: setPagination,
-        onSortingChange: setSorting,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            setPagination((current) => ({ ...current, pageIndex: 0 }));
+        },
         getCoreRowModel: getCoreRowModel(),
         getSortedRowModel: getSortedRowModel(),
         manualPagination: true,
+        // The whole list is sorted before the page is cut from it (sortedRows).
+        manualSorting: true,
         pageCount: Math.ceil(stageData.length / pagination.pageSize),
         enableColumnResizing: true,
         columnResizeMode: 'onEnd',
@@ -182,9 +189,7 @@ export function ShopStatusReport() {
                         </PopoverContent>
                     </Popover>
                     {dateRange && <Button variant="ghost" size="sm" onClick={() => setDateRange(undefined)}>Clear</Button>}
-                    <Button variant="outline" size="sm" className="h-[34px]" onClick={() => exportTableToCSV(table, 'shop-status')}>
-                        Export CSV
-                    </Button>
+                    <DataGridExportMenu table={table} filename="shop-status" allRows={allRows} totalRows={stageData.length} className="h-[34px]" />
                 <BackButton/>
                 </div>
             </div>

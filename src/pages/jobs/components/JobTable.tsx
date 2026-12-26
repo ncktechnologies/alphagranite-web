@@ -2041,7 +2041,11 @@ export const JobTable = ({
                         {exportAll ? (
                             <DataGridExportMenu table={table} filename="FabId" allPages={exportAll} totalRows={totalRecords} />
                         ) : (
-                            <Button variant="outline" onClick={() => exportTableToCSV(table, "FabId")}>
+                            <Button
+                                variant="outline"
+                                // A list held in the browser exports in the order shown; a server-paged one has only this page.
+                                onClick={() => exportTableToCSV(table, "FabId", { inShownOrder: !useBackendPagination })}
+                            >
                                 Export CSV
                             </Button>
                         )}

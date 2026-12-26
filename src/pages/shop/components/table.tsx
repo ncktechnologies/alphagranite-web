@@ -29,13 +29,16 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { Search, CalendarDays, X } from 'lucide-react';
 import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
-import { exportTableToCSV } from '@/lib/exportToCsv';
+import { DataGridExportMenu } from '@/components/ui/data-grid-export';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
+import { isServerSortable } from '@/lib/table-export';
 import { Calendar } from '@/components/ui/calendar';
 import { Popover, PopoverContent, PopoverTrigger } from '@/components/ui/popover';
 import { DateRange } from 'react-day-picker';
 import { format, startOfDay } from 'date-fns';
 import { cn } from '@/lib/utils';
-import { useGetFabsQuery, useGetFabTypesQuery, useCreateFabNoteMutation } from '@/store/api/job';
+import { fabListRequestParams, useGetFabsQuery, useGetFabTypesQuery, useCreateFabNoteMutation } from '@/store/api/job';
 import ActionsCell from './action';
 import { useNavigate } from 'react-router';
 import { Link } from 'react-router';
@@ -45,46 +48,9 @@ import { NotesModal } from '@/components/common/NotesModal';
 import { toast } from 'sonner';
 import { safeFormatDate } from './statusDetails';
 import { EstDateNeeded } from './EstDateNeeded';
-import { firstCutPlan } from './firstCutPlan';
+import { type ShopPlanRow, shopPlanRows, shopPlanningFormat, shopPlanningHeading } from '@/lib/shop-planning-rows';
 
-export interface ShopPlanRow {
-    fab_id: string;
-    fab_type: string;
-    job_no: string;
-    job_name: string;
-    job_id?: number;
-    acct_name?: string;
-    input_area?: string;
-    stone_type_name?: string;
-    stone_color_name?: string;
-    stone_thickness_value?: string;
-    edge_name?: string;
-    pieces: number;
-    total_sq_ft: number;
-    wl_ln_ft: number;
-    sl_ln_ft: number;
-    edging_ln_ft: number;
-    cnc_ln_ft: number;
-    milter_ln_ft: number;
-    // ✨ New fields
-    wj_miter_lnft: number;
-    saw_miter_lnft: number;
-    total_cut_ln_ft: number;
-    percent_complete: number;
-    plan_id: number;
-    workstation_name: string;
-    operator_name: string;
-    estimated_hours: number;
-    scheduled_start_date: string;
-    shop_est_completion_date?: string;
-    estimated_completion_date?: string;
-    needs_shop_est_date?: boolean;
-    plan_notes: string | null;
-    fab_notes?: any[];
-    date_group: string;
-    shop_office_date_scheduled?: string;
-    _rawPlans: any[];
-}
+export type { ShopPlanRow };
 
 interface ShopTableProps {
     path?: string;
@@ -95,6 +61,14 @@ interface ShopTableProps {
     canAddNote?: boolean;           // Controls Add Note action
     canExport?: boolean;            // Controls Export CSV button
 }
+
+// Sorting covers the whole list (done by the server), so a column it cannot sort has no sort control.
+const serverSortableOnly = (columns: ColumnDef<ShopPlanRow>[]): ColumnDef<ShopPlanRow>[] =>
+    columns.map((column) =>
+        column.enableSorting !== false && !isServerSortable(column.id, FAB_LIST_TABLES.shopPlanning.sortKeys)
+            ? { ...column, enableSorting: false }
+            : column,
+    );
 
 const computeOverallTotals = (rows: ShopPlanRow[]) => {
     const seen = new Set<string>();
@@ -204,7 +178,14 @@ const ShopTable: React.FC<ShopTableProps> = ({
         ...(fabTypeFilter !== 'all' && { fab_type: fabTypeFilter }),
         ...(dateRange?.from && { schedule_start_date: format(dateRange.from, 'yyyy-MM-dd') }),
         ...(dateRange?.to && { schedule_due_date: format(dateRange.to, 'yyyy-MM-dd') }),
-    }), [searchQuery, searchType, fabTypeFilter, dateRange, pagination]);
+        // A sorted column is ordered by the server over the whole list; otherwise the shop's own order.
+        ...fabListSort(sorting, FAB_LIST_TABLES.shopPlanning.sortKeys),
+    }), [searchQuery, searchType, fabTypeFilter, dateRange, pagination, sorting]);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.shopPlanning, fabListRequestParams(queryParams)),
+        [queryParams],
+    );
 
     const { data: fabsData, isLoading: isApiLoading, refetch } = useGetFabsQuery(queryParams);
     const { data: fabTypesData } = useGetFabTypesQuery();
@@ -231,90 +212,8 @@ const ShopTable: React.FC<ShopTableProps> = ({
 
     const totalRecords = fabsData?.total || 0;
 
-    const planRows: ShopPlanRow[] = useMemo(() => {
-        const rows: ShopPlanRow[] = [];
-        fabs.forEach((fab: any) => {
-            const plans = fab.plans || [];
-            // First CUT - SAW / CUT - WJ plan in sequence drives the row (shop cut date, workstation, operator).
-            const cutPlan = firstCutPlan(plans);
-            const cutPlans = cutPlan ? [cutPlan] : [];
-
-            const baseRow = {
-                fab_id: String(fab.id),
-                fab_type: fab.fab_type || 'N/A',
-                job_no: fab.job_details?.job_number || 'N/A',
-                job_id: fab.job_details?.id || undefined,
-                job_name: fab.job_details?.name || 'N/A',
-                acct_name: fab.account_name || fab.acct_name || '',
-                input_area: fab.input_area || '',
-                stone_type_name: fab.stone_type_name || '',
-                stone_color_name: fab.stone_color_name || '',
-                stone_thickness_value: fab.stone_thickness_value || '',
-                edge_name: fab.edge_name || '',
-                pieces: fab.no_of_pieces || 0,
-                total_sq_ft: fab.total_sqft || 0,
-                wl_ln_ft: fab.wj_linft || 0,
-                sl_ln_ft: fab.saw_cut_lnft || 0,
-                edging_ln_ft: fab.edging_linft || 0,
-                cnc_ln_ft: fab.cnc_linft || 0,
-                milter_ln_ft: fab.miter_linft || 0,
-                // ✨ New fields mapping
-                wj_miter_lnft: fab.wj_miter_lnft || 0,
-                saw_miter_lnft: fab.saw_miter_lnft || 0,
-                total_cut_ln_ft: fab.total_cut_lnft || 0,
-                percent_complete: fab.percentage_completion || 0,
-                needs_shop_est_date: !!fab.needs_shop_est_date,
-                fab_notes: Array.isArray(fab.fab_notes)
-                    ? fab.fab_notes
-                    : Array.isArray(fab.notes)
-                        ? fab.notes
-                        : [],
-                _rawPlans: plans,
-            };
-
-            if (cutPlans.length > 0) {
-                cutPlans.forEach((plan: any) => {
-                    const scheduledDate = plan.scheduled_start_date || plan.scheduled_start || null;
-                    const isValidDate = scheduledDate && typeof scheduledDate === 'string' && scheduledDate.trim().length > 0;
-                    const dateGroup = isValidDate ? scheduledDate.split('T')[0] : 'unscheduled';
-                    rows.push({
-                        ...baseRow,
-                        plan_id: plan.id,
-                        workstation_name: plan.workstation_name || '-',
-                        operator_name: plan.operator_name || '-',
-                        estimated_hours: plan.estimated_hours || 0,
-                        scheduled_start_date: isValidDate ? scheduledDate : undefined,
-                        plan_notes: plan.notes,
-                        date_group: dateGroup,
-                        shop_office_date_scheduled: fab.shop_date_schedule
-                            ? safeFormatDate(fab.shop_date_schedule, 'MM/dd/yyyy')
-                            : undefined,
-                        shop_est_completion_date: fab.shop_est_completion_date
-                            ? safeFormatDate(fab.shop_est_completion_date, 'MM/dd/yyyy')
-                            : undefined,
-                    });
-                });
-            } else {
-                rows.push({
-                    ...baseRow,
-                    plan_id: 0,
-                    workstation_name: '-',
-                    operator_name: '-',
-                    estimated_hours: 0,
-                    scheduled_start_date: undefined,
-                    plan_notes: null,
-                    date_group: 'unscheduled',
-                    shop_office_date_scheduled: fab.shop_date_schedule
-                        ? safeFormatDate(fab.shop_date_schedule, 'MM/dd/yyyy')
-                        : undefined,
-                    shop_est_completion_date: fab.shop_est_completion_date
-                        ? safeFormatDate(fab.shop_est_completion_date, 'MM/dd/yyyy')
-                        : undefined,
-                });
-            }
-        });
-        return rows;
-    }, [fabs]);
+    // One row per FAB; the rows and their export formats live in lib/shop-planning-rows.
+    const planRows: ShopPlanRow[] = useMemo(() => shopPlanRows(fabs), [fabs]);
 
     const filteredRows = useMemo(() => planRows, [planRows]);
     const overallTotals = useMemo(() => computeOverallTotals(filteredRows), [filteredRows]);
@@ -322,7 +221,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
     const handleFabIdClick = (fabId: string) => navigate("/sales/" + fabId);
 
     // ─── Columns with meta.format ──────────────────────────────────────────────
-    const columns = useMemo<ColumnDef<ShopPlanRow>[]>(() => [
+    const columns = useMemo<ColumnDef<ShopPlanRow>[]>(() => serverSortableOnly([
         {
             id: 'actions',
             cell: ({ row }) => (
@@ -345,7 +244,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
         {
             id: 'shop_est_completion_date',
             accessorFn: r => r.shop_est_completion_date,
-            header: ({ column }) => <DataGridColumnHeader title="Shop EST Completion Date" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('shop_est_completion_date')} column={column} />,
             cell: ({ row }) => {
                 if (!row.original.shop_est_completion_date && row.original.needs_shop_est_date) return <EstDateNeeded />;
                 return (
@@ -356,16 +255,12 @@ const ShopTable: React.FC<ShopTableProps> = ({
             },
             enableSorting: true,
             size: 105,
-            meta: {
-                format: (value, row) => row.shop_est_completion_date
-                    ? safeFormatDate(row.shop_est_completion_date, 'MM/dd/yyyy')
-                    : row.needs_shop_est_date ? 'Date needed' : '-',
-            },
+            meta: { format: shopPlanningFormat('shop_est_completion_date') },
         },
         {
             id: 'shop_cut_date_scheduled',
             accessorFn: r => r.scheduled_start_date,
-            header: ({ column }) => <DataGridColumnHeader title="SHOP CUT DATE SCHEDULED" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('shop_cut_date_scheduled')} column={column} />,
             cell: ({ row }) => (
                 <span className="text-sm text-text">
                     {row.original.scheduled_start_date ? safeFormatDate(row.original.scheduled_start_date, 'MM/dd/yyyy') : '-'}
@@ -373,27 +268,23 @@ const ShopTable: React.FC<ShopTableProps> = ({
             ),
             enableSorting: true,
             size: 100,
-            meta: {
-                format: (value, row) => row.scheduled_start_date ? safeFormatDate(row.scheduled_start_date, 'MM/dd/yyyy') : '-',
-            },
+            meta: { format: shopPlanningFormat('shop_cut_date_scheduled') },
         },
         {
             id: 'shop_office_date_scheduled',
             accessorFn: r => r.shop_office_date_scheduled,
-            header: ({ column }) => <DataGridColumnHeader title="OFFICE CUT DATE SCHEDULED" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('shop_office_date_scheduled')} column={column} />,
             cell: ({ row }) => (
                 <span className="text-sm text-text">{row.original.shop_office_date_scheduled || '-'}</span>
             ),
             enableSorting: true,
             size: 100,
-            meta: {
-                format: (value, row) => row.shop_office_date_scheduled || '-',
-            },
+            meta: { format: shopPlanningFormat('shop_office_date_scheduled') },
         },
         {
             id: 'fab_id',
             accessorFn: r => r.fab_id,
-            header: ({ column }) => <DataGridColumnHeader title="FAB ID" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('fab_id')} column={column} />,
             cell: ({ row }) => (
                 <button onClick={() => handleFabIdClick(row.original.fab_id)} className="text-sm hover:underline cursor-pointer">
                     {row.original.fab_id}
@@ -401,14 +292,12 @@ const ShopTable: React.FC<ShopTableProps> = ({
             ),
             enableSorting: true,
             size: 72,
-            meta: {
-                format: (value, row) => row.fab_id,
-            },
+            meta: { format: shopPlanningFormat('fab_id') },
         },
         {
             id: 'job_no',
             accessorFn: r => r.job_no,
-            header: ({ column }) => <DataGridColumnHeader title="JOB NO" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('job_no')} column={column} />,
             cell: ({ row }) => (
                 row.original.job_id ? (
                     <Link
@@ -424,13 +313,11 @@ const ShopTable: React.FC<ShopTableProps> = ({
             ),
             enableSorting: true,
             size: 90,
-            meta: {
-                format: (value, row) => row.job_no,
-            },
+            meta: { format: shopPlanningFormat('job_no') },
         },
         {
             id: 'fab_info',
-            header: ({ column }) => <DataGridColumnHeader title="FAB INFO" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('fab_info')} column={column} />,
             cell: ({ row }) => {
                 const f = row.original;
                 const jobInfo = [f.acct_name, f.job_name].filter(Boolean);
@@ -470,36 +357,21 @@ const ShopTable: React.FC<ShopTableProps> = ({
             },
             enableSorting: false,
             size: 320,
-            meta: {
-                format: (value, row) => {
-                    const parts = [
-                        row.acct_name,
-                        row.job_name,
-                        row.input_area,
-                        row.stone_type_name,
-                        row.stone_color_name,
-                        row.stone_thickness_value,
-                        row.edge_name,
-                    ].filter(Boolean);
-                    return parts.join(' - ');
-                },
-            },
+            meta: { format: shopPlanningFormat('fab_info') },
         },
         {
             id: 'total_sq_ft',
             accessorFn: r => r.total_sq_ft,
-            header: ({ column }) => <DataGridColumnHeader title="TOTAL SQ FT" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('total_sq_ft')} column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.total_sq_ft.toFixed(2)}</span>,
             enableSorting: true,
             size: 75,
-            meta: {
-                format: (value, row) => row.total_sq_ft.toFixed(2),
-            },
+            meta: { format: shopPlanningFormat('total_sq_ft') },
         },
         {
             id: 'wl_ln_ft',
             accessorFn: r => r.wl_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="CUT WJ:LN FT" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('wl_ln_ft')} column={column} />,
             cell: ({ row }) => (
                 <PlanSectionCell
                     value={row.original.wl_ln_ft.toFixed(2)}
@@ -512,25 +384,21 @@ const ShopTable: React.FC<ShopTableProps> = ({
             ),
             enableSorting: true,
             size: 80,
-            meta: {
-                format: (value, row) => row.wl_ln_ft.toFixed(2),
-            },
+            meta: { format: shopPlanningFormat('wl_ln_ft') },
         },
         {
             id: 'wj_miter_lnft',
             accessorFn: r => r.wj_miter_lnft,
-            header: ({ column }) => <DataGridColumnHeader title="WJ MITER:LN FT" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('wj_miter_lnft')} column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.wj_miter_lnft.toFixed(2)}</span>,
             enableSorting: true,
             size: 80,
-            meta: {
-                format: (value, row) => row.wj_miter_lnft.toFixed(2),
-            },
+            meta: { format: shopPlanningFormat('wj_miter_lnft') },
         },
         {
             id: 'sl_ln_ft',
             accessorFn: r => r.sl_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="CUT SAW:LN FT" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('sl_ln_ft')} column={column} />,
             cell: ({ row }) => (
                 <PlanSectionCell
                     value={row.original.sl_ln_ft.toFixed(2)}
@@ -543,25 +411,21 @@ const ShopTable: React.FC<ShopTableProps> = ({
             ),
             enableSorting: true,
             size: 80,
-            meta: {
-                format: (value, row) => row.sl_ln_ft.toFixed(2),
-            },
+            meta: { format: shopPlanningFormat('sl_ln_ft') },
         },
         {
             id: 'saw_miter_lnft',
             accessorFn: r => r.saw_miter_lnft,
-            header: ({ column }) => <DataGridColumnHeader title="SAW MITER:LN FT" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('saw_miter_lnft')} column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.saw_miter_lnft.toFixed(2)}</span>,
             enableSorting: true,
             size: 80,
-            meta: {
-                format: (value, row) => row.saw_miter_lnft.toFixed(2),
-            },
+            meta: { format: shopPlanningFormat('saw_miter_lnft') },
         },
         {
             id: 'edging_ln_ft',
             accessorFn: r => r.edging_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="EDGING:LN FT" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('edging_ln_ft')} column={column} />,
             cell: ({ row }) => (
                 <PlanSectionCell
                     value={row.original.edging_ln_ft.toFixed(2)}
@@ -574,14 +438,12 @@ const ShopTable: React.FC<ShopTableProps> = ({
             ),
             enableSorting: true,
             size: 80,
-            meta: {
-                format: (value, row) => row.edging_ln_ft.toFixed(2),
-            },
+            meta: { format: shopPlanningFormat('edging_ln_ft') },
         },
         {
             id: 'cnc_ln_ft',
             accessorFn: r => r.cnc_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="CNC:LN FT" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('cnc_ln_ft')} column={column} />,
             cell: ({ row }) => (
                 <PlanSectionCell
                     value={row.original.cnc_ln_ft.toFixed(2)}
@@ -594,14 +456,12 @@ const ShopTable: React.FC<ShopTableProps> = ({
             ),
             enableSorting: true,
             size: 80,
-            meta: {
-                format: (value, row) => row.cnc_ln_ft.toFixed(2),
-            },
+            meta: { format: shopPlanningFormat('cnc_ln_ft') },
         },
         {
             id: 'milter_ln_ft',
             accessorFn: r => r.milter_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="MILTER:LN FT" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('milter_ln_ft')} column={column} />,
             cell: ({ row }) => (
                 <PlanSectionCell
                     value={row.original.milter_ln_ft.toFixed(2)}
@@ -614,53 +474,43 @@ const ShopTable: React.FC<ShopTableProps> = ({
             ),
             enableSorting: true,
             size: 80,
-            meta: {
-                format: (value, row) => row.milter_ln_ft.toFixed(2),
-            },
+            meta: { format: shopPlanningFormat('milter_ln_ft') },
         },
         {
             id: 'total_cut_ln_ft',
             accessorFn: r => r.total_cut_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="TOTAL CUT LN FT" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('total_cut_ln_ft')} column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.total_cut_ln_ft.toFixed(2)}</span>,
             enableSorting: true,
             size: 85,
-            meta: {
-                format: (value, row) => row.total_cut_ln_ft.toFixed(2),
-            },
+            meta: { format: shopPlanningFormat('total_cut_ln_ft') },
         },
         {
             id: 'percent_complete',
             accessorFn: r => r.percent_complete,
-            header: ({ column }) => <DataGridColumnHeader title="% COMPLETE" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('percent_complete')} column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.percent_complete.toFixed(2)}%</span>,
             enableSorting: true,
             size: 85,
-            meta: {
-                format: (value, row) => row.percent_complete.toFixed(2) + '%',
-            },
+            meta: { format: shopPlanningFormat('percent_complete') },
         },
         {
             id: 'fab_type',
             accessorFn: r => r.fab_type,
-            header: ({ column }) => <DataGridColumnHeader title="FAB TYPE" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('fab_type')} column={column} />,
             cell: ({ row }) => <span className="text-sm text-text uppercase">{row.original.fab_type}</span>,
             enableSorting: true,
             size: 80,
-            meta: {
-                format: (value, row) => row.fab_type?.toUpperCase() || '',
-            },
+            meta: { format: shopPlanningFormat('fab_type') },
         },
         {
             id: 'pieces',
             accessorFn: r => r.pieces,
-            header: ({ column }) => <DataGridColumnHeader title="NO. OF PIECES" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('pieces')} column={column} />,
             cell: ({ row }) => <span className="text-sm text-text">{row.original.pieces}</span>,
             enableSorting: true,
             size: 65,
-            meta: {
-                format: (value, row) => String(row.pieces),
-            },
+            meta: { format: shopPlanningFormat('pieces') },
         },
         {
             id: 'shop_fab_notes',
@@ -670,7 +520,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
                     : [];
                 return shopNotes.map((note: any) => note.note).join(' | ');
             },
-            header: ({ column }) => <DataGridColumnHeader title="SHOP NOTES" column={column} />,
+            header: ({ column }) => <DataGridColumnHeader title={shopPlanningHeading('shop_fab_notes')} column={column} />,
             cell: ({ row }) => {
                 const shopNotes = Array.isArray(row.original.fab_notes)
                     ? row.original.fab_notes.filter((note: any) => note.stage === 'shop')
@@ -690,18 +540,9 @@ const ShopTable: React.FC<ShopTableProps> = ({
             },
             enableSorting: false,
             size: 200,
-            meta: {
-                format: (value, row) => {
-                    const shopNotes = Array.isArray(row.fab_notes)
-                        ? row.fab_notes.filter((n: any) => n.stage === 'shop')
-                        : [];
-                    if (shopNotes.length === 0) return 'No notes';
-                    const latest = shopNotes[0];
-                    return `${latest.note} (by ${latest.created_by_name || 'Unknown'})`;
-                },
-            },
+            meta: { format: shopPlanningFormat('shop_fab_notes') },
         },
-    ], [canManageShopPlans, canAddNote, handleViewCalendar, handleCreatePlan, handleAutoSchedule, handleAddNote, refetch]);
+    ]), [canManageShopPlans, canAddNote, handleViewCalendar, handleCreatePlan, handleAutoSchedule, handleAddNote, refetch]);
 
     // FAB columns start locked on the left so they stay in view when scrolling right;
     // the column menu locks/unlocks any column.
@@ -716,7 +557,12 @@ const ShopTable: React.FC<ShopTableProps> = ({
         columnResizeMode: 'onEnd',
         enableColumnResizing: true,
         onPaginationChange: setPagination,
-        onSortingChange: setSorting,
+        onSortingChange: (updater) => {
+            setSorting(updater);
+            // A new order over the whole list starts again from its first page.
+            setPagination((previous) => ({ ...previous, pageIndex: 0 }));
+        },
+        manualSorting: true,
         enableRowSelection: true,
         onRowSelectionChange: setRowSelection,
         getCoreRowModel: getCoreRowModel(),
@@ -789,9 +635,7 @@ const ShopTable: React.FC<ShopTableProps> = ({
 
                         <CardToolbar>
                             {canExport && (
-                                <Button variant="outline" onClick={() => exportTableToCSV(table, 'shop-cut-planning')} disabled={isApiLoading}>
-                                    Export CSV
-                                </Button>
+                                <DataGridExportMenu table={table} filename="shop-cut-planning" allPages={exportAll} totalRows={totalRecords} />
                             )}
                         </CardToolbar>
                     </CardHeader>

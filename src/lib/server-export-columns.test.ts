@@ -71,6 +71,7 @@ const CONVERTED_TABLES: ConvertedTable[] = [
   { name: 'Manage Jobs', serverSet: 'jobs', source: 'src/pages/jobs/JobsSection.tsx' },
   // Both tabs (Need to Invoice, Invoiced) define their columns in the one file.
   { name: 'Need to Invoice', serverSet: 'jobs', source: 'src/pages/jobs/NeedToInvoicePage.tsx' },
+  { name: 'Employees', serverSet: 'employees', source: 'src/pages/employers/components/employer.tsx' },
   widget('Pre-draft', 'preDraft'),
   widget('Resurfacing', 'resurfacing'),
   widget('Drafting', 'drafting'),
@@ -78,10 +79,19 @@ const CONVERTED_TABLES: ConvertedTable[] = [
   widget('SCT', 'sct'),
   widget('Templating', 'templating'),
   widget('Install Scheduled', 'installScheduled'),
+  widget('CNC Programming', 'cnc'),
+  widget('SlabSmith', 'slabSmith'),
+  widget('Install to Schedule', 'installToSchedule'),
+  widget('Cost of Stone', 'costOfStone'),
   {
     name: 'Cut List',
     serverSet: `fabs/${FAB_LIST_TABLES.cutList.list}`,
     source: 'src/pages/jobs/roles/production-coordinator/CutListTableWithCalculations.tsx',
+  },
+  {
+    name: 'Shop Planning',
+    serverSet: `fabs/${FAB_LIST_TABLES.shopPlanning.list}`,
+    source: 'src/pages/shop/components/table.tsx',
   },
 ];
 

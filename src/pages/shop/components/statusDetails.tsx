@@ -100,46 +100,9 @@ const formatDate = (d: Date | undefined): string => {
     return `${d.getFullYear()}-${String(d.getMonth() + 1).padStart(2, '0')}-${String(d.getDate()).padStart(2, '0')}`;
 };
 
-export const parseDateForDisplay = (s: string | undefined): Date | undefined => {
-    if (!s || typeof s !== 'string' || s.trim() === '') return undefined;
-    try {
-        const parts = s.split('-');
-        if (parts.length === 3) {
-            const year = parseInt(parts[0], 10);
-            const month = parseInt(parts[1], 10);
-            const day = parseInt(parts[2], 10);
-            if (isNaN(year) || isNaN(month) || isNaN(day)) return undefined;
-            if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
-            return new Date(year, month - 1, day);
-        }
-        if (s.includes('T')) {
-            const datePart = s.split('T')[0];
-            const dateParts = datePart.split('-');
-            if (dateParts.length === 3) {
-                const year = parseInt(dateParts[0], 10);
-                const month = parseInt(dateParts[1], 10);
-                const day = parseInt(dateParts[2], 10);
-                if (isNaN(year) || isNaN(month) || isNaN(day)) return undefined;
-                if (month < 1 || month > 12 || day < 1 || day > 31) return undefined;
-                return new Date(year, month - 1, day);
-            }
-        }
-        const d = new Date(s);
-        return isNaN(d.getTime()) ? undefined : d;
-    } catch {
-        return undefined;
-    }
-};
-
-export const safeFormatDate = (dateStr: string | undefined, formatStr: string): string => {
-    const date = parseDateForDisplay(dateStr);
-    if (!date || isNaN(date.getTime())) return '—';
-    try {
-        return format(date, formatStr);
-    } catch {
-        return '—';
-    }
-};
+// Kept here for the files that import them from this module.
+export { parseDateForDisplay, safeFormatDate } from '@/lib/display-date';
+import { parseDateForDisplay, safeFormatDate } from '@/lib/display-date';
 
 const parseTimeFromISO = (isoStr: string | undefined): string => {
     if (!isoStr) return '';

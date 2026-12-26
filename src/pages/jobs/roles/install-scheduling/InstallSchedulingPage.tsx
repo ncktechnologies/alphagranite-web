@@ -2,7 +2,9 @@ import { Container } from '@/components/common/container';
 import { Toolbar, ToolbarHeading } from '@/layouts/demo1/components/toolbar';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
-import { useGetFabsQuery, Fab, useGetFabsCompletionQuery } from '@/store/api/job';
+import { fabWidgetRequestParams, useGetFabsQuery, Fab, useGetFabsCompletionQuery } from '@/store/api/job';
+import { fabListSort } from '@/lib/fab-list-sort';
+import { FAB_LIST_TABLES, fabListExport } from '@/lib/fab-list-tables';
 import { useGetEmployeesQuery, useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api/employee';
 import { useGetRolesQuery } from '@/store/api/role';
 import { useTableState } from '@/hooks/use-table-state';
@@ -173,6 +175,8 @@ export function InstallSchedulingPage() {
         const params: any = {
             skip,
             limit: tableState.pagination.pageSize,
+            // A sorted column is ordered by the server over the whole list; otherwise oldest shop date first.
+            ...fabListSort(tableState.sorting, FAB_LIST_TABLES.installToSchedule.sortKeys),
         };
         if (tableState.searchQuery) {
             params.search = tableState.searchQuery;
@@ -214,8 +218,14 @@ export function InstallSchedulingPage() {
         installerOptions,
         tableState.dateFilter,
         tableState.dateRange,
+        tableState.sorting,
         salesPersons,
     ]);
+    // "Export CSV > All pages": the same search, filters and sort as the list on screen.
+    const exportAll = useMemo(
+        () => fabListExport(FAB_LIST_TABLES.installToSchedule, fabWidgetRequestParams(queryParams)),
+        [queryParams],
+    );
 
     const [dateGrouping, setDateGrouping] = useSessionState<'date' | 'month' | 'none'>('install-scheduling:date-grouping', 'month');
 
@@ -273,21 +283,9 @@ export function InstallSchedulingPage() {
                 salesPersons={salesPersons}
                 dateGrouping={dateGrouping}
                 onDateGroupingChange={setDateGrouping}
-                visibleColumns={[
-                    'fab_type',
-                    'fab_id',
-                    'job_no',
-                    'fab_info',
-                    'total_sq_ft',
-                    'revenue',
-                    'gp',
-                    'est_completion_date',
-                    'percent_complete',
-                    // 'extra_crew',
-                    'install_scheduling_notes',
-                    'shop_status',
-                    'shop_est_completion_date'
-                ]}
+                visibleColumns={FAB_LIST_TABLES.installToSchedule.columns}
+                serverSortKeys={FAB_LIST_TABLES.installToSchedule.sortKeys}
+                exportAll={exportAll}
                 pageRole="installer"
                 canViewInstallerTimer={permissions.can_create}
                 canAddNote={canAddNote}

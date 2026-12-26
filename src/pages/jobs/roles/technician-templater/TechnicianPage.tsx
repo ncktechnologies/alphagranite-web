@@ -6,7 +6,7 @@ import { Button } from '@/components/ui/button';
 import { Plus } from 'lucide-react';
 import { JobTable } from '../../components/JobTable';
 import { IJob } from '../../components/job';
-import { useGetFabsQuery } from '@/store/api/job';
+import { useGetAllFabsQuery } from '@/store/api/job';
 import { Fab } from '@/store/api/job';
 import { useJobStageFilter } from '@/hooks/use-job-stage';
 import { useSelector } from 'react-redux';
@@ -67,9 +67,10 @@ export function TechnicianPage() {
     
     // Fetch fabs with role-based filtering
     // Technicians typically see all fabs in the templating stage
-    const { data: fabs, isLoading, isError, error } = useGetFabsQuery({
-        current_stage: 'templating' , // Filter for templating stage
-        limit: 100,
+    // The table sorts, searches and exports in the browser, so it gets every FAB in templating
+    // (it used to get the first 100 only).
+    const { data: fabs, isLoading, isError, error } = useGetAllFabsQuery({
+        current_stage: 'templating', // Filter for templating stage
     });
 
    if (isLoading) {
