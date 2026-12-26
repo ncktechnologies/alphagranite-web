@@ -1205,6 +1205,18 @@ export const jobApi = createApi({
                 providesTags: ["Fab", AUTO_REFRESH],
             }),
 
+            // Every FAB that matches the filters, for a table that sorts, filters and exports in
+            // the browser. getFabs answers one page; this loads them all, in the list's own order.
+            getAllFabs: build.query<WholeList<Fab>, Omit<FabListParams, "skip" | "limit"> | void>({
+                ...searchableListOptions,
+                queryFn: (params, _api, _extraOptions, baseQuery) =>
+                    wholeList<Fab>(baseQuery, (skip, limit) => ({
+                        url: "/fabs",
+                        method: "get",
+                        params: fabListRequestParams({ ...(params || {}), skip, limit }),
+                    })),
+                providesTags: ["Fab", AUTO_REFRESH],
+            }),
             // The page sorts, filters and exports in the browser, so it needs the whole list:
             // the endpoint hands out 100 FABs unless asked for the next page.
             getFabsInFinalProgrammingPending: build.query<WholeList<Fab>, { drafter_id?: number } | void>({
@@ -2809,6 +2821,7 @@ export const {
     useUpdateJobMutation,
     useDeleteJobMutation,
     useGetFabsQuery,
+    useGetAllFabsQuery,
     useGetFabsCncQuery,
     useGetFabByIdQuery,
     useGetFabsByJobQuery,
