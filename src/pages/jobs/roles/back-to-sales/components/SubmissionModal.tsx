@@ -26,6 +26,7 @@ import { toast } from "sonner";
 import { useNavigate } from "react-router";
 import { useUploadImageMutation } from "@/store/api/auth";
 import { UploadedFileMeta } from "@/types/uploads";
+import { SALES_CT_REVISION_TYPE_OPTIONS } from "@/lib/report-corrections";
 import {
   useGetSalesCTByFabIdQuery,
   useSetSCTReviewYesMutation,
@@ -333,10 +334,9 @@ export const RevisionModal = ({
                         </SelectTrigger>
                       </FormControl>
                       <SelectContent className="max-h-[200px] overflow-y-auto">
-                        <SelectItem value="cad">CAD</SelectItem>
-                        <SelectItem value="client">Client</SelectItem>
-                        <SelectItem value="sales">Sales</SelectItem>
-                        <SelectItem value="template">Template</SelectItem>
+                        {SALES_CT_REVISION_TYPE_OPTIONS.map((option) => (
+                          <SelectItem key={option.value} value={option.value}>{option.label}</SelectItem>
+                        ))}
                       </SelectContent>
                     </Select>
                     <FormMessage />

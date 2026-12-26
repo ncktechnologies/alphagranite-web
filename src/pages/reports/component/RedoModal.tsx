@@ -9,6 +9,7 @@ import { useUpdateRedoMutation } from '@/store/api/report';
 import { useGetEmployeesQuery } from '@/store/api/employee';
 import { toast } from 'sonner';
 import { Skeleton } from '@/components/ui/skeleton';
+import { buildRedoCorrection, hasCorrection } from '@/lib/report-corrections';
 
 interface UpdateRedoModalProps {
   open: boolean;
@@ -93,26 +94,27 @@ export const UpdateRedoModal: React.FC<UpdateRedoModalProps> = ({
       return;
     }
 
-    const payload: any = {};
-    if (costPerSqft !== '') payload.cost_per_sqft = parseFloat(costPerSqft);
-    if (department) payload.department = department;
-    if (personName) payload.person_name = personName;
-    if (reason) payload.reason = reason;
-
-    if (Object.keys(payload).length === 0) {
-      toast.error('Please enter at least one field to update');
+    // Send only what was changed, so fixing the department or reason leaves the cost alone.
+    const correction = buildRedoCorrection(initialData ?? {}, { costPerSqft, department, personName, reason });
+    if (correction.error) {
+      toast.error(correction.error);
+      return;
+    }
+    if (!hasCorrection(correction)) {
+      toast.info('Nothing was changed, so there is nothing to update.');
       return;
     }
 
     setIsSubmitting(true);
     try {
-      await updateRedo({ fab_id: fabId, data: payload }).unwrap();
+      await updateRedo({ fab_id: fabId, data: correction.payload }).unwrap();
       toast.success(`Redo record for FAB ${fabId} updated successfully`);
       onUpdateSuccess?.();
       onClose();
     } catch (error) {
       console.error('Update redo failed:', error);
-      toast.error('Failed to update redo record');
+      // Other failures are already shown with the server's own message.
+      if ((error as { status?: number } | undefined)?.status === 404) toast.error('This redo could not be found. Refresh the report and try again.');
     } finally {
       setIsSubmitting(false);
     }

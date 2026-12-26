@@ -5,6 +5,7 @@ import { toast } from 'sonner';
 import qs from 'qs';
 import { fromServerPayload, toServerPayload } from '@/lib/app-timezone';
 import { runningTimerPage, runningTimersFromError } from '@/lib/stage-move-guard';
+import { UPLOAD_TOO_LARGE_FOR_SERVER_MESSAGE } from '@/lib/upload-limits';
 
 declare module 'qs';
 
@@ -273,7 +274,8 @@ export const axiosBaseQuery =
             .join(", ") ||
           data?.msg ||
           data?.message ||
-          "An unexpected error occurred.";
+          // nginx refuses an oversized upload with an HTML page, not our JSON.
+          (status === 413 ? UPLOAD_TOO_LARGE_FOR_SERVER_MESSAGE : "An unexpected error occurred.");
 
         if (!skipToast) {
           // A stage move refused because a timer is running links to the page holding the timer.

@@ -43,6 +43,8 @@ import { NotesModal } from '@/components/common/NotesModal';
 import { toast } from 'sonner';
 import { safeFormatDate } from './statusDetails';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/components/ui/tooltip';
+import { latestStageNote, stageNoteAuthor, stageNoteExportText } from '@/lib/resurfacing-notes';
 
 export interface ShopPlanRow {
     fab_id: string;
@@ -59,12 +61,6 @@ export interface ShopPlanRow {
     input_area?: string;
     pieces: number;
     total_sq_ft: number;
-    wl_ln_ft: number;
-    sl_ln_ft: number;
-    edging_ln_ft: number;
-    cnc_ln_ft: number;
-    milter_ln_ft: number;
-    total_cut_ln_ft: number;
     percent_complete: number;
     plan_id: number;
     workstation_name: string;
@@ -87,6 +83,38 @@ interface ShopTableProps {
     canAddNote?: boolean;
     canExport?: boolean;
 }
+
+// A notes column: the newest note written on `stage`, cut to one line, with
+// the whole note in a tooltip. The CSV export gets the whole note.
+const notesColumn = (id: string, title: string, stage: string): ColumnDef<ShopPlanRow> => ({
+    id,
+    accessorFn: r => latestStageNote(r.fab_notes, stage)?.note ?? '',
+    header: ({ column }) => <DataGridColumnHeader title={title} column={column} />,
+    cell: ({ row }) => {
+        const latest = latestStageNote(row.original.fab_notes, stage);
+        if (!latest) {
+            return <span className="text-xs text-muted-foreground italic">No notes</span>;
+        }
+        return (
+            <Tooltip>
+                <TooltipTrigger asChild>
+                    <div className="text-xs max-w-xs cursor-default" tabIndex={0}>
+                        <div className="font-medium truncate">{latest.note}</div>
+                        <div className="text-muted-foreground text-xs truncate">by {stageNoteAuthor(latest)}</div>
+                    </div>
+                </TooltipTrigger>
+                <TooltipContent className="max-w-sm whitespace-pre-wrap break-words">
+                    {latest.note}
+                </TooltipContent>
+            </Tooltip>
+        );
+    },
+    enableSorting: false,
+    size: 220,
+    meta: {
+        format: (_value, row) => stageNoteExportText(row.fab_notes, stage),
+    },
+});
 
 const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
     canManageShopPlans = false,
@@ -240,12 +268,6 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
                 input_area: fab.input_area || '',
                 pieces: fab.no_of_pieces || 0,
                 total_sq_ft: fab.total_sqft || 0,
-                wl_ln_ft: fab.wj_linft || 0,
-                sl_ln_ft: fab.saw_cut_lnft || 0,
-                edging_ln_ft: fab.edging_linft || 0,
-                cnc_ln_ft: fab.cnc_linft || 0,
-                milter_ln_ft: fab.miter_linft || 0,
-                total_cut_ln_ft: (fab.wj_linft || 0) + (fab.saw_cut_lnft || 0),
                 percent_complete: 0,
                 fab_notes: Array.isArray(fab.fab_notes)
                     ? fab.fab_notes
@@ -325,21 +347,15 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
 
     const overallTotals = useMemo(() => {
         const seen = new Set<string>();
-        let pieces = 0, sqft = 0, totalCut = 0, wl = 0, sl = 0, edging = 0, cnc = 0, milter = 0;
+        let pieces = 0, sqft = 0;
         filteredRows.forEach(r => {
             if (!seen.has(r.fab_id)) {
                 seen.add(r.fab_id);
                 pieces += r.pieces;
                 sqft += r.total_sq_ft;
-                totalCut += r.total_cut_ln_ft;
-                wl += r.wl_ln_ft;
-                sl += r.sl_ln_ft;
-                edging += r.edging_ln_ft;
-                cnc += r.cnc_ln_ft;
-                milter += r.milter_ln_ft;
             }
         });
-        return { pieces, sqft, totalCut, wl, sl, edging, cnc, milter };
+        return { pieces, sqft };
     }, [filteredRows]);
 
     const handleFabIdClick = (fabId: string) => navigate("/sales/" + fabId);
@@ -543,145 +559,9 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
                 format: (value, row) => row.total_sq_ft.toFixed(2),
             },
         },
-        {
-            id: 'wl_ln_ft',
-            accessorFn: r => r.wl_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="WJ:LN FT" column={column} />,
-            cell: ({ row }) => <span className="text-sm text-text">{row.original.wl_ln_ft.toFixed(2)}</span>,
-            enableSorting: true,
-            meta: {
-                format: (value, row) => row.wl_ln_ft.toFixed(2),
-            },
-        },
-        {
-            id: 'sl_ln_ft',
-            accessorFn: r => r.sl_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="SAW:LN FT" column={column} />,
-            cell: ({ row }) => <span className="text-sm text-text">{row.original.sl_ln_ft.toFixed(2)}</span>,
-            enableSorting: true,
-            meta: {
-                format: (value, row) => row.sl_ln_ft.toFixed(2),
-            },
-        },
-        {
-            id: 'edging_ln_ft',
-            accessorFn: r => r.edging_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="EDGING:LN FT" column={column} />,
-            cell: ({ row }) => <span className="text-sm text-text">{row.original.edging_ln_ft.toFixed(2)}</span>,
-            enableSorting: true,
-            meta: {
-                format: (value, row) => row.edging_ln_ft.toFixed(2),
-            },
-        },
-        {
-            id: 'cnc_ln_ft',
-            accessorFn: r => r.cnc_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="CNC:LN FT" column={column} />,
-            cell: ({ row }) => <span className="text-sm text-text">{row.original.cnc_ln_ft.toFixed(2)}</span>,
-            enableSorting: true,
-            meta: {
-                format: (value, row) => row.cnc_ln_ft.toFixed(2),
-            },
-        },
-        {
-            id: 'milter_ln_ft',
-            accessorFn: r => r.milter_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="MITER:LN FT" column={column} />,
-            cell: ({ row }) => <span className="text-sm text-text">{row.original.milter_ln_ft.toFixed(2)}</span>,
-            enableSorting: true,
-            meta: {
-                format: (value, row) => row.milter_ln_ft.toFixed(2),
-            },
-        },
-        {
-            id: 'total_cut_ln_ft',
-            accessorFn: r => r.total_cut_ln_ft,
-            header: ({ column }) => <DataGridColumnHeader title="TOTAL CUT LN FT" column={column} />,
-            cell: ({ row }) => <span className="text-sm text-text">{row.original.total_cut_ln_ft.toFixed(2)}</span>,
-            enableSorting: true,
-            meta: {
-                format: (value, row) => row.total_cut_ln_ft.toFixed(2),
-            },
-        },
-        {
-            // Notes entered on Resurfacing Status (saved under the "resurfacing" stage)
-            id: 'resurfacing_notes',
-            accessorFn: r => {
-                const notes = Array.isArray(r.fab_notes)
-                    ? r.fab_notes.filter((note: any) => note.stage === 'resurfacing')
-                    : [];
-                return notes.map((note: any) => note.note).join(' | ');
-            },
-            header: ({ column }) => <DataGridColumnHeader title="NOTES" column={column} />,
-            cell: ({ row }) => {
-                const notes = Array.isArray(row.original.fab_notes)
-                    ? row.original.fab_notes.filter((note: any) => note.stage === 'resurfacing')
-                    : [];
-
-                if (notes.length === 0) {
-                    return <span className="text-xs text-muted-foreground italic">No notes</span>;
-                }
-
-                const latest = notes[0];
-                return (
-                    <div className="text-xs max-w-xs" title={latest.note}>
-                        <div className="font-medium truncate">{latest.note}</div>
-                        <div className="text-muted-foreground text-xs">by {latest.created_by_name || 'Unknown'}</div>
-                    </div>
-                );
-            },
-            enableSorting: false,
-            size: 220,
-            meta: {
-                format: (value, row) => {
-                    const notes = Array.isArray(row.fab_notes)
-                        ? row.fab_notes.filter((n: any) => n.stage === 'resurfacing')
-                        : [];
-                    if (notes.length === 0) return 'No notes';
-                    const latest = notes[0];
-                    return `${latest.note} (by ${latest.created_by_name || 'Unknown'})`;
-                },
-            },
-        },
-        {
-            id: 'shop_fab_notes',
-            accessorFn: r => {
-                const shopNotes = Array.isArray(r.fab_notes)
-                    ? r.fab_notes.filter((note: any) => note.stage === 'shop')
-                    : [];
-                return shopNotes.map((note: any) => note.note).join(' | ');
-            },
-            header: ({ column }) => <DataGridColumnHeader title="SHOP NOTES" column={column} />,
-            cell: ({ row }) => {
-                const shopNotes = Array.isArray(row.original.fab_notes)
-                    ? row.original.fab_notes.filter((note: any) => note.stage === 'shop')
-                    : [];
-
-                if (shopNotes.length === 0) {
-                    return <span className="text-xs text-muted-foreground italic">No notes</span>;
-                }
-
-                const latest = shopNotes[0];
-                return (
-                    <div className="text-xs max-w-xs" title={latest.note}>
-                        <div className="font-medium truncate">{latest.note}</div>
-                        <div className="text-muted-foreground text-xs">by {latest.created_by_name || 'Unknown'}</div>
-                    </div>
-                );
-            },
-            enableSorting: false,
-            size: 220,
-            meta: {
-                format: (value, row) => {
-                    const shopNotes = Array.isArray(row.fab_notes)
-                        ? row.fab_notes.filter((n: any) => n.stage === 'shop')
-                        : [];
-                    if (shopNotes.length === 0) return 'No notes';
-                    const latest = shopNotes[0];
-                    return `${latest.note} (by ${latest.created_by_name || 'Unknown'})`;
-                },
-            },
-        },
+        // Notes entered on Resurfacing Status (saved under the "resurfacing" stage)
+        notesColumn('resurfacing_notes', 'NOTES', 'resurfacing'),
+        notesColumn('shop_fab_notes', 'SHOP NOTES', 'shop'),
         // {
         //     id: 'notes',
         //     accessorFn: r => r.plan_notes,
@@ -862,12 +742,6 @@ const ShopTable: React.FC<ShopTableProps> = ({ isLoading: externalLoading,
                                                         const totals: Record<string, React.ReactNode> = {
                                                             pieces: overallTotals.pieces,
                                                             total_sq_ft: overallTotals.sqft.toFixed(2),
-                                                            wl_ln_ft: overallTotals.wl.toFixed(2),
-                                                            sl_ln_ft: overallTotals.sl.toFixed(2),
-                                                            edging_ln_ft: overallTotals.edging.toFixed(2),
-                                                            cnc_ln_ft: overallTotals.cnc.toFixed(2),
-                                                            milter_ln_ft: overallTotals.milter.toFixed(2),
-                                                            total_cut_ln_ft: overallTotals.totalCut.toFixed(2),
                                                         };
                                                         return (
                                                             <td

@@ -1,10 +1,11 @@
 'use client';
 
-import { useState, useEffect, useRef } from 'react';
+import { useEffect, useRef } from 'react';
 import { CheckCircle2, Pause, Play, Timer } from 'lucide-react';
 import { useTranslation } from '@/hooks/useTranslation';
 import { cn } from '@/lib/utils';
 import { Button } from '@/components/ui/button';
+import { useLiveTimerSeconds } from '@/hooks/use-live-timer';
 
 interface TimerComponentProps {
     totalTime: number;
@@ -85,11 +86,9 @@ export function OperatorTimerComponent({
     finishAction,
 }: TimerComponentProps) {
     const { t } = useTranslation();
-    const [displayTime, setDisplayTime] = useState(totalTime);
-    // Mirror of displayTime so the interval can compute the next value without
-    // calling the parent from inside a state updater (which React warns about).
-    const displayRef = useRef(totalTime);
-    const [intervalId, setIntervalId] = useState<NodeJS.Timeout | null>(null);
+    // Worked out from the server's total and the clock, never from counted ticks,
+    // so it is still right after the iPad has been asleep (R24).
+    const displayTime = useLiveTimerSeconds(totalTime, isRunning && !isPaused, { onChange: onTimeUpdate });
 
     const formatTime = (seconds: number) => {
         const days = Math.floor(seconds / (24 * 3600));
@@ -103,31 +102,6 @@ export function OperatorTimerComponent({
     const timeUsedPercentage = estimatedHours
         ? Math.min((displayTime / (estimatedHours * 3600)) * 100, 100)
         : 0;
-
-    useEffect(() => {
-        if (isRunning && !isPaused) {
-            const id = setInterval(() => {
-                const next = displayRef.current + 1;
-                displayRef.current = next;
-                setDisplayTime(next);
-                onTimeUpdate?.(next);
-            }, 1000);
-            setIntervalId(id);
-        } else {
-            if (intervalId) {
-                clearInterval(intervalId);
-                setIntervalId(null);
-            }
-        }
-        return () => {
-            if (intervalId) clearInterval(intervalId);
-        };
-    }, [isRunning, isPaused, onTimeUpdate]);
-
-    useEffect(() => {
-        displayRef.current = totalTime;
-        setDisplayTime(totalTime);
-    }, [totalTime]);
 
     const time = formatTime(displayTime);
     const clock = `${time.hours}:${String(time.minutes).padStart(2, '0')}:${String(time.seconds).padStart(2, '0')}`;
