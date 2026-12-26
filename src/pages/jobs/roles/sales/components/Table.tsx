@@ -30,6 +30,8 @@ import { Input } from '@/components/ui/input';
 import { Select, SelectContent, SelectItem, SelectLabel, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { Checkbox } from '@/components/ui/checkbox';
 import { exportTableToCSV } from '@/lib/exportToCsv';
+import { SavedViewControl } from '@/pages/jobs/components/SavedViewControl';
+import type { SavedView } from '@/hooks/use-saved-view';
 import { DataGridExportMenu } from '@/components/ui/data-grid-export';
 import type { AllPagesExport } from '@/lib/download-export';
 import { isServerSortable, type SortKeys } from '@/lib/table-export';
@@ -114,6 +116,8 @@ interface JobTableProps {
     serverSortKeys?: SortKeys;
     /** Where "Export CSV > All pages" gets every FAB matching the current filters. */
     exportAll?: AllPagesExport;
+    /** Lets the user keep these filters as their own default view. */
+    savedView?: SavedView;
 }
 
 export type FabStatusFilter = 'all' | 'active' | 'on_hold' | 'archived';
@@ -158,6 +162,7 @@ export const JobSalesTable = ({
     canRemoveFab = false,
     serverSortKeys,
     exportAll,
+    savedView,
 }: JobTableProps) => {
     const scrollAreaRef = useRef<HTMLDivElement>(null);
     useScrollRestoration(scrollRestoreKey ?? '', scrollAreaRef, !!scrollRestoreKey && !isLoading && jobs.length > 0);
@@ -1661,6 +1666,8 @@ export const JobSalesTable = ({
                                 </SelectContent>
                             </Select>
                         )}
+
+                        {savedView && <SavedViewControl view={savedView} />}
 
                         {/* Templater filter */}
                         {showTemplaterFilter && templaters.length > 0 && (

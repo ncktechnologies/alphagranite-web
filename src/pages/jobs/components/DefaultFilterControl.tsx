@@ -10,6 +10,9 @@ export interface DefaultFilterProps {
     /** Forget the saved default. */
     onClear: () => void;
     isSaving?: boolean;
+    /** Tooltips, when the choice is more than one filter value. */
+    saveTitle?: string;
+    clearTitle?: string;
 }
 
 /**
@@ -23,6 +26,8 @@ export function DefaultFilterControl({
     onSave,
     onClear,
     isSaving = false,
+    saveTitle = 'Open this page with this choice already selected',
+    clearTitle,
 }: DefaultFilterProps & { current: string | undefined }) {
     const action = defaultFilterAction(current, saved);
     if (action === 'none') return null;
@@ -35,7 +40,7 @@ export function DefaultFilterControl({
                 className="h-[34px]"
                 disabled={isSaving}
                 onClick={() => current && onSave(current)}
-                title="Open this page with this choice already selected"
+                title={saveTitle}
             >
                 Set as my default
             </Button>
@@ -56,7 +61,7 @@ export function DefaultFilterControl({
                 className="h-[34px] text-muted-foreground"
                 disabled={isSaving}
                 onClick={onClear}
-                title={saved ? `Stop opening this page filtered to ${saved === 'no_sales_person' ? 'No Sales Person' : saved}` : undefined}
+                title={clearTitle ?? (saved ? `Stop opening this page filtered to ${saved === 'no_sales_person' ? 'No Sales Person' : saved}` : undefined)}
             >
                 {action === 'is-default' ? 'Clear' : 'Clear my default'}
             </Button>
