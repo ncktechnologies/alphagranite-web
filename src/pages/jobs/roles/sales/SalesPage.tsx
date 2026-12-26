@@ -18,6 +18,8 @@ import { Skeleton } from '@/components/ui/skeleton';
 import { Alert, AlertDescription, AlertTitle } from '@/components/ui/alert';
 import { Can } from '@/components/permission';
 import { useTableState } from '@/hooks';
+import { ListDrillBanner } from '@/components/reports/ListDrill';
+import { useListDrill } from '@/hooks/use-list-drill';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api';
 import { FabStatusFilter, JobSalesTable } from './components/Table';
 
@@ -73,6 +75,7 @@ const transformFabToJob = (fab: Fab): IJob => {
 
 export function SalesPage() {
     const location = useLocation();
+    const drill = useListDrill(); // set when opened from a report figure
     const isNewFabForm = location.pathname.includes('/new-fab-id');
     const [statusFilter, setStatusFilter] = useSessionState<FabStatusFilter>('view-all-fabs:status', 'all');
     const isSuperAdmin = useIsSuperAdmin();
@@ -98,11 +101,11 @@ export function SalesPage() {
     }, [salesPersonsData]);
 
     const tableState = useTableState({
-        tableId: 'view-all-fabs-table',
+        tableId: drill ? 'view-all-fabs-drill' : 'view-all-fabs-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        // AG's default view: FABs whose install isn't complete yet.
-        defaultInstallStatusFilter: 'incomplete',
+        // AG's default view: FABs whose install isn't complete yet. A report figure shows all of its FABs.
+        defaultInstallStatusFilter: drill ? 'all' : 'incomplete',
         // Back and a refresh return to the same filters/page (this tab only).
         persistState: true,
         persistIn: 'session',
@@ -116,6 +119,7 @@ export function SalesPage() {
             limit: tableState.pagination.pageSize,
             sort_by: fabListSortBy(tableState.sorting), // newest FABs first unless sorting by ON HOLD
         };
+        if (drill) params.drill = drill.key;
         if (statusFilter === 'archived') params.status_slug = 'archived';
         else if (statusFilter !== 'all') params.status_id = statusFilter === 'active' ? 1 : 0;
         if (tableState.searchQuery) {
@@ -148,6 +152,7 @@ export function SalesPage() {
         }
         return params;
     }, [
+        drill,
         skip,
         tableState.pagination.pageSize,
         tableState.searchQuery,
@@ -193,6 +198,7 @@ export function SalesPage() {
                     <Toolbar className=' '>
                         <ToolbarHeading title="All Fabs" description="" />
                     </Toolbar>
+                    <ListDrillBanner list="fabs" />
                     <Alert variant="destructive" className="mt-4">
                         <AlertCircle className="h-4 w-4" />
                         <AlertTitle>Error</AlertTitle>
@@ -231,9 +237,10 @@ export function SalesPage() {
                         {/* </Can> */}
                     </ToolbarActions>
                 </Toolbar>
+                <ListDrillBanner list="fabs" />
                 <JobSalesTable
                     jobs={jobsData}
-                    scrollRestoreKey="view-all-fabs"
+                    scrollRestoreKey={drill ? undefined : 'view-all-fabs'}
                     path='sales'
                     isLoading={isFetching && !currentData}
                     useBackendPagination={true}

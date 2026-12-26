@@ -1,5 +1,7 @@
 import { useMemo, useState, useEffect, useRef } from 'react';
 import { useSessionState } from '@/hooks/use-session-state';
+import { ListDrillBanner } from '@/components/reports/ListDrill';
+import { useListDrill } from '@/hooks/use-list-drill';
 import { useScrollRestoration } from '@/hooks/use-scroll-restoration';
 import {
   ColumnDef,
@@ -110,6 +112,7 @@ interface JobsSectionProps {
 type SearchType = 'job_name' | 'job_number' | 'account_name';
 
 export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
+  const drill = useListDrill(); // set when opened from a report figure
   // Same gate as Edit (create), plus update.
   const jobPermissions = usePermission('Manage Jobs');
   const canChangeStatus = jobPermissions.can_create || jobPermissions.can_update;
@@ -123,7 +126,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
   const [searchQuery, setSearchQuery] = useSessionState('manage-jobs:search', '');
   const [searchType, setSearchType] = useSessionState<SearchType>('manage-jobs:search-type', 'job_name');
   // AG's default view is Active jobs; a different choice is kept for Back and refresh.
-  const [selectedStatus, setSelectedStatus] = useSessionState<string>('manage-jobs:status', '1');
+  const [selectedStatus, setSelectedStatus] = useSessionState<string>('manage-jobs:status', drill ? 'all' : '1');
   const [selectedSalesPerson, setSelectedSalesPerson] = useSessionState<string>('manage-jobs:sales-person', 'all');
   // P2-07: people who are the sales person on at least one job.
   const { data: salesPersons = [] } = useGetJobSalesPersonsQuery();
@@ -151,6 +154,8 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
       include_notes: true,
     };
 
+    if (drill) params.drill = drill.key;
+
     if (searchQuery) {
       if (searchType === 'account_name') {
         // Backend expects account_name directly
@@ -173,7 +178,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
     }
 
     return params;
-  }, [searchQuery, searchType, selectedStatus, selectedSalesPerson, pagination.pageIndex, pagination.pageSize]);
+  }, [drill, searchQuery, searchType, selectedStatus, selectedSalesPerson, pagination.pageIndex, pagination.pageSize]);
 
   const { data: jobsData, isLoading, refetch } = useGetJobsQuery(queryParams);
   // P1-09: total Project Value of every job matching the filters, across all pages.
@@ -623,6 +628,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
         }}
       >
         <Container>
+          <ListDrillBanner list="jobs" />
           <Card>
             <CardHeader className="py-3.5 border-b">
               <CardHeading>

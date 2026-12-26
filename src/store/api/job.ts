@@ -370,6 +370,8 @@ export interface JobListParams {
     search?: string;
     schedule_start_date?: string;
     schedule_due_date?: string;
+    /** Only the jobs behind a report figure (lib/report-drill). */
+    drill?: string;
     need_to_invoice?: boolean;
     is_invoiced?: boolean;
     include_notes?: boolean; // Add this parameter to include notes in the response
@@ -454,6 +456,8 @@ export interface FabListParams {
     plan_view?: string; // Add plan_view filter for shop status
     /** 0 = FABs with no drafter assigned */
     drafter_id?: number;
+    /** Only the FABs behind a report figure (lib/report-drill). */
+    drill?: string;
     /** Widget person filters (latest assignee for that stage); 0 = unassigned */
     revisor_id?: number;
     cnc_operator_id?: number;
@@ -461,10 +465,10 @@ export interface FabListParams {
     sort_by?: 'fab_id_desc' | 'job_number_desc';
 }
 
-/** Forward whichever person filters are set; 0 is a real value (unassigned). */
+/** Forward the report figure and whichever person filters are set; 0 is a real value (unassigned). */
 const assigneeParams = (p: FabListParams) =>
     Object.fromEntries(
-        (['revisor_id', 'cnc_operator_id', 'slabsmith_operator_id'] as const)
+        (['drill', 'revisor_id', 'cnc_operator_id', 'slabsmith_operator_id'] as const)
             .filter((key) => p[key] !== undefined)
             .map((key) => [key, p[key]])
     );
@@ -957,6 +961,7 @@ export const jobApi = createApi({
                             skip: queryParams.skip || 0,
                             limit: queryParams.limit || 100,
                             ...(queryParams.account_id !== undefined && { account_id: queryParams.account_id }),
+                            ...(queryParams.drill && { drill: queryParams.drill }),
                             ...(queryParams.account_name !== undefined && { account_name: queryParams.account_name }),
                             ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
                             ...(queryParams.priority && { priority: queryParams.priority }),
