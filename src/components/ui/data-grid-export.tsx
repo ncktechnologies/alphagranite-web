@@ -21,6 +21,11 @@ interface DataGridExportMenuProps<TData extends object> {
    * Export CSV button that exports them.
    */
   allPages?: AllPagesExport;
+  /**
+   * For a table that shows one page of a list the browser already holds in full: every
+   * record, in the order shown. "All pages" then exports these, with the table's columns.
+   */
+  allRows?: TData[];
   /** How many rows match the filters, shown next to "All pages". */
   totalRows?: number;
   label?: string;
@@ -32,6 +37,7 @@ function DataGridExportMenu<TData extends object>({
   table,
   filename,
   allPages,
+  allRows,
   totalRows,
   label = 'Export CSV',
   className,
@@ -40,7 +46,7 @@ function DataGridExportMenu<TData extends object>({
   // The CSV helpers read rows by column id, whatever the row type is.
   const rows = table as unknown as Table<Record<string, unknown>>;
 
-  if (!allPages) {
+  if (!allPages && !allRows) {
     return (
       <Button variant="outline" className={className} onClick={() => exportTableToCSV(rows, filename)}>
         {label}
@@ -49,6 +55,11 @@ function DataGridExportMenu<TData extends object>({
   }
 
   const exportAllPages = async () => {
+    if (!allPages) {
+      // The browser has every row: write the file here.
+      exportTableToCSV(rows, filename, { data: allRows as Record<string, unknown>[] });
+      return;
+    }
     setIsExporting(true);
     try {
       await downloadAllPagesCsv(allPages, exportColumnsOf(rows), filename);
