@@ -200,6 +200,25 @@ describe('formatAuditValue', () => {
   });
 });
 
+describe('names of the work recorded since the CAD, SCT and shop areas were added', () => {
+  it.each([
+    ['drafting_submit', 'Drafting submitted'],
+    ['sct_revision_request', 'Revision requested by SCT'],
+    ['cnc_complete', 'CNC programming completed'],
+    ['wj_scheduling_update', 'WJ schedule changed'],
+    ['timer_pause', 'Timer paused'],
+    ['file_remove', 'File removed'],
+  ])('action %s', (operation, label) => expect(operationLabel(operation)).toBe(label));
+
+  it.each([
+    ['sales_cts', 'SCT'],
+    ['slab_smiths', 'SlabSmith'],
+    ['resurface_schedulings', 'Resurfacing'],
+    ['installer_job_timer', 'Install timer'],
+    ['job_technician_workflows', 'Work time'],
+  ])('area %s', (table, label) => expect(tableLabel(table)).toBe(label));
+});
+
 describe('auditDiffRows', () => {
   it('builds the before/after table', () => {
     expect(
@@ -223,6 +242,20 @@ describe('auditDiffRows', () => {
     expect(auditDiffRows([{ field: 'status_id', old: 1, new: 0 }])[0].after).toBe('0');
   });
 
+  it('shows the name the API sends instead of an id', () => {
+    expect(
+      auditDiffRows([{ field: 'drafter_id', old: null, new: 12, new_text: 'Dana Reed' }], 'draftings'),
+    ).toEqual([{ field: 'drafter_id', label: 'Drafter', before: '—', after: 'Dana Reed' }]);
+  });
+
+  it('tells a FAB column from the same column of the changed record', () => {
+    const labels = auditDiffRows([
+      { field: 'notes', old: null, new: 'a' },
+      { field: 'fab_total_sqft', old: 1, new: 2 },
+    ]).map((row) => row.label);
+    expect(labels).toEqual(['Notes', 'FAB: Total sq ft']);
+  });
+
   it('is empty when the entry lists no changes', () => {
     expect(auditDiffRows(null)).toEqual([]);
     expect(auditDiffRows(undefined)).toEqual([]);
@@ -236,6 +269,12 @@ describe('auditContextRows', () => {
       { label: 'Stage', value: 'Drafting' },
     ]);
     expect(auditContextRows(null)).toEqual([]);
+  });
+
+  it('prefers the readable text of an id', () => {
+    expect(auditContextRows({ timer_person_id: 4 }, { timer_person_id: 'Chris Lane' })).toEqual([
+      { label: 'Whose timer', value: 'Chris Lane' },
+    ]);
   });
 });
 

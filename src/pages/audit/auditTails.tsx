@@ -56,7 +56,7 @@ const userName = (record: AuditTrail) =>
 /** The before/after table and the other facts of one entry, shown when its row is opened. */
 function AuditEntryDetails({ record }: { record: AuditTrail }) {
   const diffRows = auditDiffRows(record.changes, record.table || record.resource_type);
-  const contextRows = auditContextRows(record.context);
+  const contextRows = auditContextRows(record.context, record.context_text);
   const isRequest = record.entry_type === 'request';
   const fabId = record.fab_id ?? record.linked_fab?.id;
 
