@@ -2,6 +2,7 @@
 import { axiosBaseQuery } from "@/services/axiosBaseQuery";
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { AUTO_REFRESH, autoRefreshUnlessLookup } from "./auto-refresh";
+import { wholeList, type WholeList } from "@/lib/load-all-pages";
 
 // const baseUrl = "https://alpha-granite.xyz-ntrinsic.com";
 const baseUrl = `${(import.meta as any).env?.VITE_ALPHA_GRANITE_BASE_URL || ''}`
@@ -1201,15 +1202,21 @@ export const jobApi = createApi({
                 providesTags: ["Fab", AUTO_REFRESH],
             }),
 
-            getFabsInFinalProgrammingPending: build.query<Fab[], { drafter_id?: number } | void>({
+            // The page sorts, filters and exports in the browser, so it needs the whole list:
+            // the endpoint hands out 100 FABs unless asked for the next page.
+            getFabsInFinalProgrammingPending: build.query<WholeList<Fab>, { drafter_id?: number } | void>({
                 ...searchableListOptions,
-                query: (params) => ({
-                    url: "/stages/final_programming/pending",
-                    method: "get",
-                    // The drafter shown in the table (latest drafting assignee); 0 = no drafter assigned
-                    ...(params && params.drafter_id !== undefined && { params: { drafter_id: params.drafter_id } }),
-                }),
-                transformResponse: (response: any) => response.data || response,
+                queryFn: (params, _api, _extraOptions, baseQuery) =>
+                    wholeList<Fab>(baseQuery, (skip, limit) => ({
+                        url: "/stages/final_programming/pending",
+                        method: "get",
+                        params: {
+                            skip,
+                            limit,
+                            // The drafter shown in the table (latest drafting assignee); 0 = no drafter assigned
+                            ...(params && params.drafter_id !== undefined && { drafter_id: params.drafter_id }),
+                        },
+                    })),
                 providesTags: ["Fab", AUTO_REFRESH],
             }),
             getFabsInSlabSmithPending: build.query<{ data: Fab[]; total: number }, FabListParams | void>({
