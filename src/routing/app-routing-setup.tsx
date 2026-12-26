@@ -33,6 +33,7 @@ import CutListDetailsPage from '@/pages/jobs/roles/production-coordinator/CutLis
 import FinalProgrammingDetailsPage from '@/pages/jobs/roles/production-coordinator/FinalProgrammingDetailsPage';
 
 import { Navigate, Route, Routes } from 'react-router';
+import { customReportRoutes } from '@/features/custom-reports'; // custom reports (M7)
 import { NewFabIdForm } from '@/pages/jobs/roles';
 import { EditFabIdForm } from '@/pages/jobs/roles/sales/EditFabIdForm';
 import { SlabSmithDetailsPage, SlabSmithPage } from '@/pages/jobs/roles/slab-smith';
@@ -460,6 +461,7 @@ export function AppRoutingSetup() {
 
           {/* Reports Route */}
           <Route path="/report" element={<ReportsPage />} />
+          {customReportRoutes /* custom reports (M7) */}
           <Route path="/report/installer-rates" element={<InstallerRatesReport />} />
           <Route path="/report/completed-work" element={<CompletedWorkReport />} />
           <Route path="/performance/redos" element={<RedosReport />} />
