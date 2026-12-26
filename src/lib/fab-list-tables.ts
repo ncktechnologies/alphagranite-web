@@ -4,7 +4,8 @@ import type { SortKeys } from './table-export';
 /**
  * The FAB tables that sort and export over the whole list (SOW M1 T1-T3), in one place:
  * which columns each shows, which of them the server can sort, and the name the server
- * exports the table under (GET /fabs?list=...).
+ * exports the table under (GET /fabs?list=...). A widget with its own endpoint names it
+ * in `path`; that endpoint has one column set, so `list` only picks it in the tests.
  *
  * The pages read their columns from here, and server-export-columns.test.ts checks every
  * column listed here against the server's column set for that list, so a column added to
@@ -18,6 +19,8 @@ export interface FabListTable {
   columns: string[];
   /** Column id -> the name GET /fabs sorts it by. Other columns have their sort control off. */
   sortKeys: SortKeys;
+  /** The list endpoint when it is not GET /fabs. */
+  path?: string;
 }
 
 export const FAB_LIST_TABLES = {
@@ -110,9 +113,16 @@ export const FAB_LIST_TABLES = {
       pieces: 'pieces',
     },
   },
+  cnc: {
+    list: 'cnc',
+    path: '/fabs/cnc-widget',
+    columns: ['date', 'fab_type', 'fab_id', 'job_no', 'fab_info', 'cnc_notes', 'cnc_operator', 'timer_status', 'cnc_ln_ft'],
+    sortKeys: { ...FAB_SORT_KEYS, cnc_ln_ft: 'cnc_linft' },
+  },
 } satisfies Record<string, FabListTable>;
 
 /** "Export CSV > All pages" for a FAB table: the list's own request plus which table is exporting. */
 export function fabListExport(table: FabListTable, requestParams: Record<string, unknown>) {
+  if (table.path) return { path: table.path, params: requestParams };
   return { path: '/fabs', params: requestParams, extra: { list: table.list } };
 }
