@@ -126,7 +126,7 @@ export const HELP_TOPICS: HelpTopic[] = [
     title: 'Who sees what',
     body: (
       <>
-        <p>A role needs <b>Read</b> on Custom Reports to open shared reports, and <b>Create</b> to build them. An administrator sets this on the Roles page.</p>
+        <p>A role needs <b>Read</b> on Custom Reports to open shared reports, and <b>Write</b> to build them. An administrator sets this on the Roles &amp; Permissions page.</p>
         <p>Sharing a report never opens up data. Money columns and data that a person has no access to stay hidden from them, also in a shared report. The report says which columns were left out.</p>
         <p>Pay of individual employees and passwords are not offered in reports.</p>
       </>
