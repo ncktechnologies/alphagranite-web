@@ -466,6 +466,14 @@ export interface FabListParams {
     /** Scheduled install (end date of the latest install schedule) on or after / on or before, YYYY-MM-DD. */
     install_date_start?: string;
     install_date_end?: string;
+    /** Shop estimated completion date (Shop Status). */
+    shop_est_start?: string;
+    shop_est_end?: string;
+    /** Start date of a resurfacing plan (Resurfacing Status). */
+    plan_date_start?: string;
+    plan_date_end?: string;
+    /** Keeps each day's FABs together ahead of the sort: 'shop_est_completion_date'. */
+    group_by?: string;
     /** A sortable column (with sort_dir) or one of the fixed orders: fab_id_desc, job_number_desc, on_hold_first, on_hold_last. */
     sort_by?: string;
     sort_dir?: 'asc' | 'desc';
@@ -987,6 +995,9 @@ export function fabListRequestParams(queryParams: FabListParams): Record<string,
         ...(queryParams.installer_id !== undefined && { installer_id: queryParams.installer_id }),
         ...(queryParams.install_date_start && { install_date_start: queryParams.install_date_start }),
         ...(queryParams.install_date_end && { install_date_end: queryParams.install_date_end }),
+        ...(queryParams.shop_est_start && { shop_est_start: queryParams.shop_est_start }),
+        ...(queryParams.shop_est_end && { shop_est_end: queryParams.shop_est_end }),
+        ...(queryParams.group_by && { group_by: queryParams.group_by }),
         // New stage filter
         ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
         // Search filter
@@ -1041,6 +1052,8 @@ export function fabWidgetRequestParams(queryParams: FabListParams): Record<strin
         ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
         ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
         ...(queryParams.installer_id !== undefined && { installer_id: queryParams.installer_id }),
+        ...(queryParams.plan_date_start && { plan_date_start: queryParams.plan_date_start }),
+        ...(queryParams.plan_date_end && { plan_date_end: queryParams.plan_date_end }),
         // New stage filter
         ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
         // Search filter
@@ -1300,44 +1313,7 @@ export const jobApi = createApi({
                     return {
                         url: "/resurface-schedule",
                         method: "get",
-                        params: {
-                            skip: queryParams.skip || 0,
-                            limit: queryParams.limit || 100,
-                            // Existing filters
-                            ...(queryParams.job_id !== undefined && { job_id: queryParams.job_id }),
-                            ...(queryParams.fab_type && { fab_type: queryParams.fab_type }),
-                            ...(queryParams.sales_person_id !== undefined && { sales_person_id: queryParams.sales_person_id }),
-                            ...(queryParams.templater_id !== undefined && { templater_id: queryParams.templater_id }),
-                            ...(queryParams.status_id !== undefined && { status_id: queryParams.status_id }),
-                            ...(queryParams.current_stage && { current_stage: queryParams.current_stage }),
-                            // New stage filter
-                            ...(queryParams.next_stage && { next_stage: queryParams.next_stage }),
-                            // Search filter
-                            ...(queryParams.search && { search: queryParams.search }),
-                            // Schedule date filters
-                            ...(queryParams.schedule_start_date && { schedule_start_date: queryParams.schedule_start_date }),
-                            ...(queryParams.schedule_due_date && { schedule_due_date: queryParams.schedule_due_date }),
-                            ...(queryParams.schedule_status && { schedule_status: queryParams.schedule_status }),
-                            // Date filter (predefined periods)
-                            ...(queryParams.date_filter && { date_filter: queryParams.date_filter }),
-                            // Shop date range filters
-                            ...(queryParams.shop_date_start && { shop_date_start: queryParams.shop_date_start }),
-                            ...(queryParams.shop_date_end && { shop_date_end: queryParams.shop_date_end }),
-                            // Template completion date range filters
-                            ...(queryParams.template_completed_start && { template_completed_start: queryParams.template_completed_start }),
-                            ...(queryParams.template_completed_end && { template_completed_end: queryParams.template_completed_end }),
-                            // Predraft completion date range filters
-                            ...(queryParams.predraft_completed_start && { predraft_completed_start: queryParams.predraft_completed_start }),
-                            ...(queryParams.predraft_completed_end && { predraft_completed_end: queryParams.predraft_completed_end }),
-                            // Draft completion date range filters
-                            ...(queryParams.draft_completed_start && { draft_completed_start: queryParams.draft_completed_start }),
-                            ...(queryParams.draft_completed_end && { draft_completed_end: queryParams.draft_completed_end }),
-                            // SCT completion date range filters
-                            ...(queryParams.sct_completed_start && { sct_completed_start: queryParams.sct_completed_start }),
-                            ...(queryParams.sct_completed_end && { sct_completed_end: queryParams.sct_completed_end }),
-                            ...(queryParams.type && { type: queryParams.type }),
-
-                        }
+                        params: fabWidgetRequestParams(queryParams),
                     };
                 },
                 transformResponse: (response: any) => response.data || response,

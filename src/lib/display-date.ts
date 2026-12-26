@@ -44,3 +44,9 @@ export const safeFormatDate = (dateStr: string | undefined, formatStr: string): 
         return '—';
     }
 };
+
+/** A picked date range as the days the API filters by; a single picked day is that day only. */
+export const pickedDays = (range: { from?: Date; to?: Date } | undefined): { start?: string; end?: string } => {
+    if (!range?.from) return {};
+    return { start: format(range.from, 'yyyy-MM-dd'), end: format(range.to ?? range.from, 'yyyy-MM-dd') };
+};
