@@ -10,9 +10,12 @@ import { ScrollArea, ScrollBar } from '@/components/ui/scroll-area';
 import { getFabIdLink, getJobNameLink, renderLink } from '@/lib/reportLinks';
 import { useRunCustomReportQuery } from './api';
 import { errorText, formatValue } from './definition';
-import type { ReportSort, ResultColumn, ResultRow, RunBody } from './types';
+import type { ReportSort, ResultColumn, ResultRow, ResultValue, RunBody } from './types';
 
 const NO_ROWS: ResultRow[] = [];
+/** The totals are the last row of each page. */
+const TOTALS_ID = 'totals';
+
 const NO_COLUMNS: ResultColumn[] = [];
 
 const widthOf = (column: ResultColumn) => {
@@ -27,6 +30,11 @@ function ReportCell({ column, row }: { column: ResultColumn; row: ResultRow }) {
   if (column.link === 'fab' && row._fab_id) return renderLink({ ...getFabIdLink(Number(row._fab_id)), text });
   const job = column.link === 'job' ? getJobNameLink(text, Number(row._job_id) || undefined) : null;
   return job ? renderLink(job) : <span className="tabular-nums">{text}</span>;
+}
+
+function TotalCell({ column, value, first }: { column: ResultColumn; value: ResultValue | undefined; first: boolean }) {
+  if (value === null || value === undefined) return first ? <strong className="font-semibold">Total of all rows</strong> : null;
+  return <strong className="font-semibold tabular-nums">{formatValue(column, value)}</strong>;
 }
 
 interface ReportResultsProps {
@@ -50,14 +58,21 @@ export function ReportResults({ title, body, sort, onSortChange, actions }: Repo
   });
   const resultColumns = data?.columns ?? NO_COLUMNS;
   const total = data?.total ?? 0;
+  const totals = data?.totals;
+  const rows = useMemo(() => (data && totals && data.rows.length ? [...data.rows, { ...totals, _row_id: TOTALS_ID }] : (data?.rows ?? NO_ROWS)), [data, totals]);
 
   const columns = useMemo<ColumnDef<ResultRow>[]>(
     () =>
-      resultColumns.map((column) => ({
+      resultColumns.map((column, index) => ({
         id: column.key,
         accessorFn: (row) => row[column.key],
         header: ({ column: header }) => <DataGridColumnHeader title={column.label} column={header} visibility={false} />,
-        cell: ({ row }) => <ReportCell column={column} row={row.original} />,
+        cell: ({ row }) =>
+          row.id === TOTALS_ID ? (
+            <TotalCell column={column} value={row.original[column.key]} first={index === 0} />
+          ) : (
+            <ReportCell column={column} row={row.original} />
+          ),
         size: widthOf(column),
         enableSorting: true,
         meta: { headerTitle: column.label },
@@ -68,7 +83,7 @@ export function ReportResults({ title, body, sort, onSortChange, actions }: Repo
 
   const table = useReactTable({
     columns,
-    data: data?.rows ?? NO_ROWS,
+    data: rows,
     getRowId: (row, index) => String(row._row_id ?? index),
     pageCount: Math.ceil(total / pagination.pageSize),
     state: { pagination, sorting },

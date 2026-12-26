@@ -9,9 +9,10 @@ import { Toolbar, ToolbarActions, ToolbarHeading } from '@/layouts/demo1/compone
 import { CustomReportsGate, Notice, PageSkeleton } from './access';
 import { useGetCustomReportCatalogQuery, useGetCustomReportQuery } from './api';
 import { DeleteReportButton } from './DeleteReportButton';
-import { describeFilter } from './definition';
+import { describeFilter, errorText } from './definition';
 import { CUSTOM_REPORTS_PATH } from './paths';
 import { ReportResults } from './ReportResults';
+import { SummaryChart } from './SummaryChart';
 import type { ReportSort, SavedReport } from './types';
 import { useReportExport } from './use-export';
 
@@ -61,6 +62,8 @@ function OpenReport({ report }: { report: SavedReport }) {
         </ul>
       )}
 
+      {definition.chart && <div className="mb-5"><SummaryChart title={report.name} body={body} definition={definition} /></div>}
+
       <ReportResults
         title={report.dataset_label ?? 'Rows'}
         body={body}
@@ -78,9 +81,9 @@ function OpenReport({ report }: { report: SavedReport }) {
 
 function ReportLoader() {
   const { reportId } = useParams();
-  const { data: report, isLoading } = useGetCustomReportQuery(Number(reportId), { refetchOnMountOrArgChange: true });
+  const { data: report, error, isLoading } = useGetCustomReportQuery(Number(reportId), { refetchOnMountOrArgChange: true });
   if (isLoading) return <PageSkeleton />;
-  if (!report) return <Notice>This report was not found.</Notice>;
+  if (!report) return <Notice>{errorText(error, 'This report was not found.')}</Notice>;
   return <OpenReport key={report.id} report={report} />;
 }
 
