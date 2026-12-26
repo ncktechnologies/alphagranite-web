@@ -6,6 +6,9 @@ export interface AuditChange {
   field: string;
   old: unknown;
   new: unknown;
+  /** The value as staff know it (a person's name for an id), when the API has one. */
+  old_text?: string;
+  new_text?: string;
 }
 
 /** What the Audit Log filter bar holds. Empty string / 'all' means "no filter". */
@@ -196,6 +199,51 @@ const OPERATION_LABELS: Record<string, string> = {
   shop_revision_complete: 'Shop revision completed',
   job_invoice_flag: 'Need To Invoice changed',
   job_mark_invoiced: 'Job marked as invoiced',
+  job_note_create: 'Job note added',
+  pre_draft_review_create: 'Pre-draft review added',
+  pre_draft_review_update: 'Pre-draft review changed',
+  pre_draft_review_complete: 'Pre-draft review completed',
+  pre_draft_review_redraft: 'Sent back for templating',
+  drafting_assign: 'Drafting assigned',
+  drafting_update: 'Drafting changed',
+  drafting_submit: 'Drafting submitted',
+  drafting_complete: 'Drafting completed',
+  slabsmith_assign: 'SlabSmith assigned',
+  slabsmith_update: 'SlabSmith changed',
+  slabsmith_complete: 'SlabSmith completed',
+  sct_create: 'SCT review started',
+  sct_review: 'SCT review changed',
+  sct_review_complete: 'SCT review completed',
+  sct_approve: 'SCT approved',
+  sct_revision_request: 'Revision requested by SCT',
+  sct_revision_update: 'SCT revision changed',
+  final_programming_assign: 'Final programming assigned',
+  final_programming_update: 'Final programming changed',
+  cnc_assign: 'CNC programming assigned',
+  cnc_update: 'CNC programming changed',
+  cnc_submit: 'CNC programming submitted',
+  cnc_complete: 'CNC programming completed',
+  wj_programming_create: 'WJ programming added',
+  wj_programming_update: 'WJ programming changed',
+  wj_programming_complete: 'WJ programming completed',
+  wj_scheduling_create: 'WJ schedule added',
+  wj_scheduling_update: 'WJ schedule changed',
+  wj_scheduling_complete: 'WJ schedule completed',
+  resurface_scheduling_create: 'Resurfacing scheduled',
+  resurface_scheduling_update: 'Resurfacing schedule changed',
+  resurface_scheduling_complete: 'Resurfacing completed',
+  shop_plan_progress: 'Shop plan progress changed',
+  work_log_create: 'Work time logged',
+  timer_start: 'Timer started',
+  timer_pause: 'Timer paused',
+  timer_resume: 'Timer resumed',
+  timer_stop: 'Timer stopped',
+  fab_note_create: 'FAB note added',
+  fab_note_update: 'FAB note changed',
+  fab_note_delete: 'FAB note deleted',
+  file_add: 'File added',
+  file_remove: 'File removed',
+  report_correction: 'Corrected from a report',
   create: 'Created',
   update: 'Edited',
   delete: 'Deleted',
@@ -229,6 +277,26 @@ const TABLE_LABELS: Record<string, string> = {
   cost_of_stones: 'Cost of stone',
   revisions: 'Revision',
   shop_revisions: 'Shop revision',
+  pre_draft_reviews: 'Pre-draft review',
+  draftings: 'Drafting',
+  slab_smiths: 'SlabSmith',
+  sales_cts: 'SCT',
+  final_programmings: 'Final programming',
+  cnc_draftings: 'CNC programming',
+  wj_programmings: 'WJ programming',
+  wj_schedulings: 'WJ schedule',
+  resurface_schedulings: 'Resurfacing',
+  fab_notes: 'FAB note',
+  files: 'File',
+  job_technician_workflows: 'Work time',
+  drafting_sessions: 'Drafting timer',
+  cnc_drafting_sessions: 'CNC timer',
+  slab_smith_sessions: 'SlabSmith timer',
+  final_programming_sessions: 'Final programming timer',
+  operator_job_timer_sessions: 'Shop timer',
+  shop_cut_plan_timer_sessions: 'Shop plan timer',
+  installer_job_timer: 'Install timer',
+  templater_job_timer: 'Templating timer',
   users: 'Employee',
   employees: 'Employee',
   roles: 'Role',
@@ -296,11 +364,64 @@ const FIELD_LABELS: Record<string, string> = {
   revision_notes: 'Revision notes',
   revision_reason: 'Revision reason',
   revision_completed: 'Revision completed',
+  templater_id: 'Templater',
+  operator_id: 'Operator',
+  timer_person_id: 'Whose timer',
+  job_id: 'Job',
+  account_id: 'Account',
+  extra_crew_1_id: 'Extra crew 1',
+  extra_crew_2_id: 'Extra crew 2',
+  extra_crew_3_id: 'Extra crew 3',
+  mentions: 'People notified',
+  file_ids: 'Files',
+  drafter_start_date: 'Started',
+  drafter_end_date: 'Finished',
+  actual_start_date: 'Actual start',
+  actual_end_date: 'Actual end',
+  total_sqft_required_to_draft: 'Sq ft to draft',
+  total_sqft_drafted: 'Sq ft drafted',
+  cumulative_sqft_drafted: 'Sq ft drafted',
+  no_of_piece_drafted: 'Pieces drafted',
+  total_hours_drafted: 'Hours drafted',
+  draft_completed_date: 'Drafting completed on',
+  slabsmith_completed_date: 'SlabSmith completed on',
+  sct_completed_date: 'SCT completed on',
+  sales_ct_completed_date: 'SCT completed on',
+  predraft_completed_date: 'Pre-draft review completed on',
+  revision_completed_date: 'Revision completed on',
+  slab_smith_type: 'SlabSmith type',
+  sct_completed: 'SCT completed',
+  is_revision_needed: 'Revision needed',
+  is_revision_completed: 'Revision completed',
+  current_revision_count: 'Number of revisions',
+  is_redrafting_needed: 'Redrafting needed',
+  total_ln_ft: 'Total lin ft',
+  completed_ln_ft: 'Completed lin ft',
+  completed_sqft: 'Completed sq ft',
+  sqft_completed: 'Completed sq ft',
+  total_sqft_completed: 'Completed sq ft',
+  total_sqft_installed: 'Sq ft installed',
+  sqft_not_installed: 'Sq ft not installed',
+  sqft_not_templated: 'Sq ft not templated',
+  total_sqft_done: 'Sq ft done',
+  work_percentage: 'Work done (%)',
+  work_percentage_done: 'Work done (%)',
+  total_time_spent: 'Time worked',
+  total_work_seconds: 'Time worked',
+  slabsmith_time_minutes: 'SlabSmith time on the FAB',
+  wj_time_minutes: 'Final programming time on the FAB',
+  table_name: 'Work',
+  cad_review_complete: 'CAD review complete',
+  started_at: 'Started',
+  completed_at: 'Finished',
 };
 
 /** A column name as staff would say it: "total_sqft" -> "Total sq ft". */
 export function fieldLabel(field: string): string {
-  return FIELD_LABELS[field] ?? humanize(field);
+  if (FIELD_LABELS[field]) return FIELD_LABELS[field];
+  // "fab_notes" next to a drafting's own notes: the same column, on the FAB.
+  const onFab = field.startsWith('fab_') ? FIELD_LABELS[field.slice(4)] : undefined;
+  return onFab ? `FAB: ${onFab}` : humanize(field);
 }
 
 const STAGE_NAMES: Record<string, string> = {
@@ -308,14 +429,20 @@ const STAGE_NAMES: Record<string, string> = {
   pre_draft_review: 'Pre-Draft Review',
   drafting: 'Drafting',
   sales_ct: 'SCT',
+  sales_check: 'SCT',
   slab_smith_request: 'SlabSmith',
   slabsmith: 'SlabSmith',
   final_programming: 'Final Programming',
+  wj_programming: 'WJ Programming',
+  wj_programmings: 'WJ Programming',
+  wj_scheduling: 'WJ Scheduling',
+  wj_schedulings: 'WJ Scheduling',
   cut_list: 'Cut List',
   cnc: 'CNC Programming',
   shop: 'Shop',
   revision: 'Revision',
   resurface_scheduling: 'Resurfacing',
+  cost_of_stone: 'Cost of Stone',
   cost_of_stones: 'Cost of Stone',
   install_scheduling: 'Install To Schedule',
   install_completion: 'Install Scheduled',
@@ -377,8 +504,8 @@ export function auditDiffRows(changes: AuditChange[] | null | undefined, table?:
   return (changes ?? []).map((change) => ({
     field: change.field,
     label: fieldLabel(change.field),
-    before: formatDiffValue(change.old, change.field, table),
-    after: formatDiffValue(change.new, change.field, table),
+    before: change.old_text ?? formatDiffValue(change.old, change.field, table),
+    after: change.new_text ?? formatDiffValue(change.new, change.field, table),
   }));
 }
 
@@ -390,8 +517,11 @@ export function formatAuditTime(value: string | null | undefined): string {
 }
 
 /** Extra facts saved with an entry (a reason, the stage the FAB was in) as label/value pairs. */
-export function auditContextRows(context: Record<string, unknown> | null | undefined): { label: string; value: string }[] {
+export function auditContextRows(
+  context: Record<string, unknown> | null | undefined,
+  texts?: Record<string, string> | null,
+): { label: string; value: string }[] {
   return Object.entries(context ?? {})
     .filter(([, value]) => value !== null && value !== undefined && value !== '')
-    .map(([key, value]) => ({ label: fieldLabel(key), value: formatAuditValue(value, key) }));
+    .map(([key, value]) => ({ label: fieldLabel(key), value: texts?.[key] ?? formatAuditValue(value, key) }));
 }

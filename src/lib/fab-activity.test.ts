@@ -92,7 +92,7 @@ describe('activityPerson and time', () => {
 
 describe('activityTypeMeta', () => {
   it('gives each type its own icon', () => {
-    const icons = ['hold', 'stage', 'change', 'schedule', 'shop_plan', 'revision', 'cost', 'removal', 'timer', 'note', 'created'].map(
+    const icons = ['hold', 'stage', 'change', 'schedule', 'shop_plan', 'revision', 'cost', 'removal', 'timer', 'note', 'file', 'created'].map(
       (type) => activityTypeMeta(type).icon,
     );
     expect(new Set(icons).size).toBe(icons.length);

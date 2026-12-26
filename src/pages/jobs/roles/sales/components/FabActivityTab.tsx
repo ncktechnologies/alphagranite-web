@@ -13,6 +13,7 @@ import {
   Factory,
   MessageSquareText,
   MoveRight,
+  Paperclip,
   Pencil,
   PlusCircle,
   RotateCcw,
@@ -54,6 +55,7 @@ const ICONS: Record<ActivityTypeMeta['icon'], LucideIcon> = {
   archive: Archive,
   timer: Timer,
   note: MessageSquareText,
+  file: Paperclip,
   created: PlusCircle,
 };
 
@@ -85,7 +87,7 @@ function Chip({ active, onClick, children }: { active: boolean; onClick: () => v
 
 /** What changed in one event: a before/after table for people who may see values, otherwise the field names. */
 function ActivityChanges({ event }: { event: FabActivityEvent }) {
-  const rows = auditDiffRows(event.details?.changes, event.type === 'hold' ? 'fabs' : undefined);
+  const rows = auditDiffRows(event.details?.changes, event.details?.table ?? (event.type === 'hold' ? 'fabs' : undefined));
   if (rows.length > 0) {
     return (
       <div className="mt-2 overflow-x-auto rounded-md border border-border">
@@ -172,7 +174,7 @@ export function FabActivityTab({ fabId }: { fabId: number }) {
         <CardHeading>
           <CardTitle>Activity</CardTitle>
           <p className="text-sm text-muted-foreground mt-1">
-            Everything that has happened to this FAB: holds, stage moves, edits, scheduling, timers and notes.
+            Everything that has happened to this FAB: holds, stage moves, edits, scheduling, timers, notes and files.
           </p>
         </CardHeading>
         <Button

@@ -14,6 +14,8 @@ export interface FabActivityDetails {
   stage_label?: string | null;
   /** Where the event was read from when it is not a recorded change (e.g. 'request_log', 'fab_dates'). */
   source?: string;
+  /** Table the changed record is in. */
+  table?: string;
   [key: string]: unknown;
 }
 
@@ -36,7 +38,7 @@ export interface ActivityTypeMeta {
   /** Name on the filter chip. */
   label: string;
   /** Which icon the timeline shows (resolved to a lucide icon by the component). */
-  icon: 'pause' | 'play' | 'stage' | 'edit' | 'calendar' | 'shop' | 'revision' | 'cost' | 'archive' | 'timer' | 'note' | 'created';
+  icon: 'pause' | 'play' | 'stage' | 'edit' | 'calendar' | 'shop' | 'revision' | 'cost' | 'archive' | 'timer' | 'note' | 'file' | 'created';
   tone: ActivityTone;
 }
 
@@ -51,6 +53,7 @@ const TYPE_META: Record<string, ActivityTypeMeta> = {
   removal: { label: 'Delete / archive', icon: 'archive', tone: 'danger' },
   timer: { label: 'Timers', icon: 'timer', tone: 'neutral' },
   note: { label: 'Notes', icon: 'note', tone: 'neutral' },
+  file: { label: 'Files', icon: 'file', tone: 'neutral' },
   created: { label: 'Created', icon: 'created', tone: 'success' },
 };
 
