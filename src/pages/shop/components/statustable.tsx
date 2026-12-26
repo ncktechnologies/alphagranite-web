@@ -1,6 +1,6 @@
 import { useSessionState } from '@/hooks/use-session-state';
 import { useColumnPinning } from '@/hooks/use-column-pinning';
-import React, { useMemo, useState, useEffect, useCallback } from 'react';
+import React, { useMemo, useState, useEffect, useCallback, useRef } from 'react';
 import { flexRender } from '@tanstack/react-table';
 import {
     ColumnDef,
@@ -379,7 +379,10 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
     }), [searchQuery, fabTypeFilter, currentPage, itemsPerPage]);
 
     // Poll so timers started or paused by operators show up without a reload.
-    const { data: fabsData, isLoading: isApiLoading, refetch: refetchFabs } = useGetFabsQuery(queryParams);
+    const { data: fabsData, isLoading: isApiLoading, refetch: refetchFabs, fulfilledTimeStamp: fabsReceivedAt } = useGetFabsQuery(queryParams);
+    // When this list arrived, for the plan timers (read through a ref so the columns are not rebuilt on every refresh).
+    const fabsReceivedAtRef = useRef(fabsReceivedAt);
+    fabsReceivedAtRef.current = fabsReceivedAt;
 
     // ─── Shop cut plan timers ─────────────────────────────────────────────────
     const [manageTimer] = useManageShopPlanTimerMutation();
@@ -873,6 +876,7 @@ const ShopStatusTable: React.FC<ShopStatusTableProps> = ({ isLoading: externalLo
                             <span className="text-xs text-placeholder whitespace-nowrap">Estimated hrs: {plan.estimated_hours}h</span>
                             <PlanTimerControl
                                 timer={plan.timer ?? undefined}
+                                receivedAt={fabsReceivedAtRef.current}
                                 canControl={canControlTimers}
                                 busy={busyPlanId === plan.plan_id}
                                 disabledReason={pendingRevision ? 'This FAB has a pending shop revision' : undefined}

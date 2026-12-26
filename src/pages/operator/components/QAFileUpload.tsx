@@ -6,6 +6,7 @@ import { Card, CardContent } from '@/components/ui/card';
 import { Upload, X, Camera, Image, FileText, CheckCircle2, AlertCircle } from 'lucide-react';
 import { toast } from 'sonner';
 import { cn } from '@/lib/utils';
+import { batchTooLargeMessage, fileTooLargeMessage, splitBySize } from '@/lib/upload-limits';
 
 interface UploadedFile {
     id: string;
@@ -53,14 +54,9 @@ export function OperatorQAUpload({
         if (e.target.files) {
             const filesArray = Array.from(e.target.files);
             
-            // Validate files (max 50MB each)
-            const validFiles = filesArray.filter(file => {
-                if (file.size > 50 * 1024 * 1024) {
-                    toast.error(`File "${file.name}" exceeds 50MB limit`);
-                    return false;
-                }
-                return true;
-            });
+            // Leave out files over the upload limit, and say which and why.
+            const { accepted: validFiles, rejected } = splitBySize(filesArray);
+            rejected.forEach(file => toast.error(fileTooLargeMessage(file)));
 
             setSelectedFiles(prev => [...prev, ...validFiles]);
             
@@ -85,6 +81,13 @@ export function OperatorQAUpload({
 
     const handleUpload = async () => {
         if (selectedFiles.length === 0) return;
+
+        // The files travel in one request, which the server caps as a whole.
+        const tooBig = batchTooLargeMessage(selectedFiles);
+        if (tooBig) {
+            toast.error(tooBig);
+            return;
+        }
 
         setUploading(true);
         
