@@ -4,6 +4,7 @@
  */
 import { reportApi } from './report';
 import { cleanParams } from '@/lib/time-in-stage';
+import type { DrillDetails, FigureDrills } from '@/lib/report-drill';
 import type {
   AvgDaysByStagePoint,
   BreachesByStagePoint,
@@ -17,6 +18,7 @@ import type {
 } from '@/lib/time-in-stage';
 
 export const TIME_IN_STAGE_PATH = '/api/v1/reports/time-in-stage';
+export const REPORT_DRILL_PATH = '/api/v1/reports/drill';
 export const SLA_DELAYS_PATH = '/api/v1/reports/sla-delays';
 
 /** Filters both reports share. Dates are yyyy-MM-dd. */
@@ -55,6 +57,7 @@ export interface TimeInStageReport {
   day_rule: string;
   stages: StageInfo[];
   summary: TimeInStageSummary;
+  summary_drills?: FigureDrills;
   series: { avg_days_by_stage: AvgDaysByStagePoint[] };
   total: number;
   truncated: boolean;
@@ -127,6 +130,7 @@ export interface SlaDelaysReport {
   stages: StageInfo[];
   stages_without_target: string[];
   summary: SlaDelaysSummary;
+  summary_drills?: FigureDrills;
   series: { breaches_by_stage: BreachesByStagePoint[]; on_time_by_week: OnTimeByWeekPoint[] };
   total: number;
   truncated: boolean;
@@ -149,8 +153,15 @@ export const reportTimelineApi = reportApi.injectEndpoints({
       query: (params) => ({ url: SLA_DELAYS_PATH, method: 'get', params: cleanParams({ limit: 5000, ...params }) }),
       transformResponse: data<SlaDelaysReport>,
     }),
+    /** The FABs behind a report figure; limit 0 for the counts only. */
+    getReportDrill: build.query<DrillDetails, { drill: string; limit?: number }>({
+      query: (params) => ({ url: REPORT_DRILL_PATH, method: 'get', params }),
+      transformResponse: data<DrillDetails>,
+      keepUnusedDataFor: 0,
+    }),
   }),
 });
 
-export const { useGetTimeInStageReportQuery, useGetFabStageTimelineQuery, useGetSlaDelaysReportQuery } =
-  reportTimelineApi;
+export const {
+  useGetTimeInStageReportQuery, useGetFabStageTimelineQuery, useGetSlaDelaysReportQuery, useGetReportDrillQuery,
+} = reportTimelineApi;

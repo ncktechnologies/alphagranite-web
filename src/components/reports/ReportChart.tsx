@@ -7,7 +7,7 @@ import { useSeriesColors } from './series-colors';
 
 export type ReportChartType = 'bar' | 'stacked-bar' | 'line';
 
-interface ReportChartProps {
+export interface ReportChartProps {
   title: string;
   /** One line under the title saying what is plotted. */
   description?: string;
@@ -52,7 +52,15 @@ export function ReportChart({
   const isEmpty = !data.categories.length || !data.series.length;
 
   const axisLabels = { style: { colors: chrome.axisLabel, fontSize: '12px' } };
-  const valueLabels = { ...axisLabels, formatter: (value: number | string) => (typeof value === 'number' ? formatValue(value, valueSuffix) : String(value)) };
+  // A chart of counts has no use for ticks between whole numbers.
+  const isCount = data.series.every((series) => series.data.every(Number.isInteger));
+  const valueLabels = {
+    ...axisLabels,
+    formatter: (value: number | string) => {
+      if (typeof value !== 'number') return String(value);
+      return isCount && !Number.isInteger(value) ? '' : formatValue(value, valueSuffix);
+    },
+  };
   const options: ApexOptions = {
     chart: {
       type: isLine ? 'line' : 'bar',
