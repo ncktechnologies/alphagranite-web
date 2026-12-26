@@ -81,6 +81,7 @@ const CONVERTED_TABLES: ConvertedTable[] = [
   widget('CNC Programming', 'cnc'),
   widget('SlabSmith', 'slabSmith'),
   widget('Install to Schedule', 'installToSchedule'),
+  widget('Cost of Stone', 'costOfStone'),
   {
     name: 'Cut List',
     serverSet: `fabs/${FAB_LIST_TABLES.cutList.list}`,
