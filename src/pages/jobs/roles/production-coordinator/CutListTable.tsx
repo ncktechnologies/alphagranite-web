@@ -42,6 +42,7 @@ import {
 } from '@/components/ui/dropdown-menu';
 import { Switch } from '@/components/ui/switch'; // for on‑hold toggle
 import { useToggleFabOnHoldMutation, useCreateFabNoteMutation } from '@/store/api/job';
+import { useHoldReasonPrompt } from '@/hooks/use-hold-reason-prompt';
 import { NotesModal } from '@/components/common/NotesModal';
 import { toast } from 'sonner';
 import { useIsSuperAdmin } from '@/hooks/use-permission';
@@ -134,6 +135,7 @@ export const CutListTable = ({
     const [optimisticUpdates, setOptimisticUpdates] = useState<Record<string, boolean>>({});
     const [loadingStates, setLoadingStates] = useState<Record<string, boolean>>({});
     const [toggleFabOnHold] = useToggleFabOnHoldMutation();
+    const { askHoldReason, holdReasonDialog } = useHoldReasonPrompt();
 
     const navigate = useNavigate();
 
@@ -242,11 +244,13 @@ export const CutListTable = ({
 
     const handleToggleOnHold = async (fabId: string, currentStatus: boolean) => {
         const newStatus = !currentStatus;
+        const hold = await askHoldReason(fabId, newStatus);
+        if (!hold.confirmed) return;
         const fabIdStr = String(fabId);
         setOptimisticUpdates(prev => ({ ...prev, [fabIdStr]: newStatus }));
         setLoadingStates(prev => ({ ...prev, [fabIdStr]: true }));
         try {
-            await toggleFabOnHold({ fab_id: parseInt(fabId), on_hold: newStatus }).unwrap();
+            await toggleFabOnHold({ fab_id: parseInt(fabId), on_hold: newStatus, reason: hold.reason }).unwrap();
             // keep optimistic update
         } catch (error) {
             setOptimisticUpdates(prev => {
@@ -664,6 +668,7 @@ export const CutListTable = ({
                     onSubmit={(note, fabId) => handleNoteSubmit(note, fabId)}
                 />
             )}
+            {holdReasonDialog}
         </>
     );
 };

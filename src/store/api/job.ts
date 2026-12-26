@@ -2,6 +2,7 @@
 import { axiosBaseQuery } from "@/services/axiosBaseQuery";
 import { createApi } from "@reduxjs/toolkit/query/react";
 import { AUTO_REFRESH, autoRefreshUnlessLookup } from "./auto-refresh";
+import { holdReasonParam, type FabHoldInfo } from "@/lib/fab-hold";
 import { wholeList, type WholeList } from "@/lib/load-all-pages";
 
 // const baseUrl = "https://alpha-granite.xyz-ntrinsic.com";
@@ -77,6 +78,8 @@ export interface Fab {
     id: number;
     status_slug?: string | null;
     removal?: FabRemovalInfo | null;
+    /** Who put the FAB on hold, their department, when and why (R06). */
+    hold_info?: FabHoldInfo | null;
     job_id: number;
     fab_type: string;
     sales_person_id: number;
@@ -2581,11 +2584,13 @@ export const jobApi = createApi({
             }),
 
             // Toggle FAB On Hold endpoint
-            toggleFabOnHold: build.mutation<Fab, { fab_id: number; on_hold: boolean }>({
-                query: ({ fab_id, on_hold }) => ({
+            // The reason is optional; the API records who did it, their department and the time (R06).
+            toggleFabOnHold: build.mutation<Fab, { fab_id: number; on_hold: boolean; reason?: string }>({
+                query: ({ fab_id, on_hold, reason }) => ({
                     url: `/fabs/${fab_id}/hold`,
                     method: "PATCH",
-                    params: { on_hold }
+                    params: { on_hold },
+                    ...(holdReasonParam(reason) ? { data: { reason: holdReasonParam(reason) } } : {}),
                 }),
                 invalidatesTags: ["Fab"],
             }),

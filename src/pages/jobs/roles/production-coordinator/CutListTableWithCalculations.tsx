@@ -41,6 +41,7 @@ import { JOB_STAGES } from '@/hooks/use-job-stage';
 import { Fab } from "@/store/api/job";
 import { Switch } from '@/components/ui/switch';
 import { useToggleFabOnHoldMutation } from '@/store/api/job';
+import { useHoldReasonPrompt } from '@/hooks/use-hold-reason-prompt';
 import { NotesModal } from "@/components/common/NotesModal";
 import ActionsCell from './components/action';
 import { type DateFilterOption, orderDateFilterOptions } from '@/lib/date-filter-options';
@@ -251,6 +252,7 @@ export const CutListTableWithCalculations = ({
     exportAll,
 }: CutListTableWithCalculationsProps) => {
     const [toggleFabOnHold] = useToggleFabOnHoldMutation();
+    const { askHoldReason, holdReasonDialog } = useHoldReasonPrompt();
 
     // ── Local fallback state ──────────────────────────────────────────────────
     const [localPagination, setLocalPagination] = useState<PaginationState>({ pageIndex: 0, pageSize: 25 });
@@ -617,11 +619,13 @@ export const CutListTableWithCalculations = ({
                             disabled={isDisabled}
                             onCheckedChange={async (checked) => {
                                 if (isDisabled) return;
+                                const hold = await askHoldReason(fabId, checked);
+                                if (!hold.confirmed) return;
                                 const fabIdStr = row.original.fab_id;
                                 setOptimisticUpdates(prev => ({ ...prev, [fabIdStr]: checked }));
                                 setLoadingStates(prev => ({ ...prev, [fabId]: true }));
                                 try {
-                                    await toggleFabOnHold({ fab_id: fabId, on_hold: checked }).unwrap();
+                                    await toggleFabOnHold({ fab_id: fabId, on_hold: checked, reason: hold.reason }).unwrap();
                                     if (onToggleSuccess) onToggleSuccess();
                                     setTimeout(() => {
                                         setOptimisticUpdates(prev => { const s = { ...prev }; delete s[fabIdStr]; return s; });
@@ -660,7 +664,7 @@ export const CutListTableWithCalculations = ({
             );
         }
         return cols;
-    }, [path, optimisticUpdates, loadingStates, canAddNote, canToggleOnHold, handleView, handleAddNote, toggleFabOnHold, onToggleSuccess, serverSortKeys]);
+    }, [path, optimisticUpdates, loadingStates, canAddNote, canToggleOnHold, handleView, handleAddNote, toggleFabOnHold, askHoldReason, onToggleSuccess, serverSortKeys]);
 
     // ── Table instance ────────────────────────────────────────────────────────
     // FAB columns start locked on the left so they stay in view when scrolling right;
@@ -865,6 +869,7 @@ export const CutListTableWithCalculations = ({
                 fabId={selectedFabId}
                 onSubmit={handleNoteSubmit}
             />
+            {holdReasonDialog}
         </>
     );
 };

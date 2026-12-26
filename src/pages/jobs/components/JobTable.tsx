@@ -37,6 +37,7 @@ import type { AllPagesExport } from '@/lib/download-export';
 import { isServerSortable, type SortKeys } from '@/lib/table-export';
 import { placeColumnAfter } from '@/lib/column-order';
 import { useToggleFabOnHoldMutation } from '@/store/api/job';
+import { useHoldReasonPrompt } from '@/hooks/use-hold-reason-prompt';
 import { Switch } from '@/components/ui/switch';
 import ActionsCell from '../roles/sales/action';
 import { useNavigate, Link } from 'react-router-dom';
@@ -250,6 +251,7 @@ export const JobTable = ({
 
     const navigate = useNavigate();
     const [toggleFabOnHold] = useToggleFabOnHoldMutation();
+    const { askHoldReason, holdReasonDialog } = useHoldReasonPrompt();
 
     // Use backend state if available, otherwise use local state
     const pagination = tableState?.pagination ?? localPagination;
@@ -1604,13 +1606,15 @@ export const JobTable = ({
                         disabled={isDisabled}
                         onCheckedChange={async (checked) => {
                             if (isDisabled) return;
+                            const hold = await askHoldReason(fabId, checked);
+                            if (!hold.confirmed) return;
                             const newStatusId = checked ? 0 : 1;
                             const fabIdStr = row.original.fab_id;
                             setOptimisticUpdates(prev => ({ ...prev, [fabIdStr]: newStatusId }));
                             setLoadingStates(prev => ({ ...prev, [fabId]: true }));
                             setSuppressParentRefresh(true);
                             try {
-                                await toggleFabOnHold({ fab_id: fabId, on_hold: checked }).unwrap();
+                                await toggleFabOnHold({ fab_id: fabId, on_hold: checked, reason: hold.reason }).unwrap();
                                 setTimeout(() => {
                                     setSuppressParentRefresh(false);
                                     setOptimisticUpdates(prev => { const s = { ...prev }; delete s[fabIdStr]; return s; });
@@ -2058,6 +2062,7 @@ export const JobTable = ({
                 <CardFooter>
                     <DataGridPagination />
                 </CardFooter>
+                {holdReasonDialog}
             </Card>
         </DataGrid>
     );

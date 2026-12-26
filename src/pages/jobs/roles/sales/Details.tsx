@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Container } from '@/components/common/container';
 import { Card, CardHeader, CardTitle, CardContent, CardHeading } from '@/components/ui/card';
 import { Button } from '@/components/ui/button';
-import { useParams, Link, useNavigate } from 'react-router-dom';
+import { useParams, Link, useNavigate, useSearchParams } from 'react-router-dom';
 import { toast } from 'sonner';
 import { useGetFabByIdQuery, useRestoreFabMutation } from '@/store/api/job';
 import { Skeleton } from '@/components/ui/skeleton';
@@ -19,6 +19,10 @@ import { usePermission } from '@/hooks/use-permission';
 import { apiErrorMessage, FabRemovalAction, isRemovedStatus } from '@/lib/fab-removal';
 import { getStageDisplayName } from '@/hooks/use-job-stage';
 import { RemoveFabDialog } from './components/RemoveFabDialog';
+import { FabHoldBanner } from '@/components/common/FabHoldBanner';
+import { Tabs, TabsContent, TabsList, TabsTrigger } from '@/components/ui/tabs';
+import { FabActivityTab } from './components/FabActivityTab';
+import { FabInformationTab } from './components/FabInformationTab';
 
 // ─── NEW IMPORTS ──────────────────────────────────────────────────────────
 import { useGetWorkstationsQuery } from '@/store/api/workstation';
@@ -34,11 +38,23 @@ const getFabStatusInfo = (statusId: number | undefined, statusSlug?: string | nu
   return { className: 'bg-accent text-foreground', text: 'LOADING' };
 };
 
+const FAB_DETAIL_TABS = ['overview', 'information', 'activity'];
+
 export function SalesDetailsPage() {
   const { id } = useParams<{ id: string }>();
   const navigate = useNavigate();
   const [activeFile, setActiveFile] = useState<UnifiedFile | null>(null);
   const [removalAction, setRemovalAction] = useState<FabRemovalAction | null>(null);
+  // The open tab lives in the address (?tab=activity) so a link can point straight at it.
+  const [searchParams, setSearchParams] = useSearchParams();
+  const requestedTab = searchParams.get('tab') ?? '';
+  const activeTab = FAB_DETAIL_TABS.includes(requestedTab) ? requestedTab : 'overview';
+  const openTab = (tab: string) => {
+    const next = new URLSearchParams(searchParams);
+    if (tab === 'overview') next.delete('tab');
+    else next.set('tab', tab);
+    setSearchParams(next, { replace: true });
+  };
   // Same rule as the API: Write (or Delete) on FAB IDs; super admins always.
   const canRemoveFab = usePermission('FAB IDs').canDelete;
   const [restoreFab, { isLoading: isRestoring }] = useRestoreFabMutation();
@@ -291,6 +307,8 @@ export function SalesDetailsPage() {
         </div>
       )}
 
+      {!isRemoved && <FabHoldBanner holdInfo={fab.hold_info} className="mx-3 sm:mx-4 lg:mx-6 mt-3 w-auto" />}
+
       {/* Main two‑column layout */}
       <div className="flex flex-col lg:flex-row flex-1 min-h-0">
         {/* Sticky sidebar */}
@@ -309,7 +327,15 @@ export function SalesDetailsPage() {
         </aside>
 
         {/* Main content */}
-        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5 space-y-4">
+        <main className="flex-1 min-w-0 p-3 sm:p-4 lg:p-5">
+         <Tabs value={activeTab} onValueChange={openTab}>
+          <TabsList variant="line" className="mb-4 w-full overflow-x-auto">
+            <TabsTrigger value="overview">Overview</TabsTrigger>
+            <TabsTrigger value="information">All FAB information</TabsTrigger>
+            <TabsTrigger value="activity">Activity</TabsTrigger>
+          </TabsList>
+
+          <TabsContent value="overview" className="space-y-4">
           {/* ─── FAB Files Card ─────────────────────────────────────────── */}
           <Card>
             <CardHeader>
@@ -365,7 +391,7 @@ export function SalesDetailsPage() {
           {/* ─── NEW: Plans by Stage Card (read‑only) ──────────────────── */}
           {plans.length > 0 && (
             <Card>
-              <CardHeader className="border-b pb-4">
+              <CardHeader className="border-b py-4">
                 <CardHeading>
                   <CardTitle>Plans by Stage</CardTitle>
                   <p className="text-sm text-muted-foreground mt-1">
@@ -395,7 +421,7 @@ export function SalesDetailsPage() {
           {/* ─── Shop Revision History (read‑only) ─────────────────────── */}
           {(fab?.shop_revisions?.length ?? 0) > 0 && (
             <Card>
-              <CardHeader className="border-b pb-4">
+              <CardHeader className="border-b py-4">
                 <CardHeading>
                   <CardTitle>Shop Revision History</CardTitle>
                   <p className="text-sm text-muted-foreground mt-1">
@@ -434,6 +460,16 @@ export function SalesDetailsPage() {
               </CardContent>
             </Card>
           )}
+          </TabsContent>
+
+          <TabsContent value="information">
+            <FabInformationTab fab={fab} fileSources={fileSources} onFileClick={handleFileClick} />
+          </TabsContent>
+
+          <TabsContent value="activity">
+            <FabActivityTab fabId={fab.id} />
+          </TabsContent>
+         </Tabs>
         </main>
       </div>
 
