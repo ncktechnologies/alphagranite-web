@@ -26,6 +26,7 @@ import { useDeleteFileFromFinalProgrammingMutation, useGetFabByIdQuery } from '@
 import { toast } from 'sonner';
 import { useParams } from 'react-router';
 import { FileThumbnail } from '@/components/file-list/FileThumbnail';
+import { MAX_UPLOAD_SIZE_BYTES } from '@/lib/upload-limits';
 
 interface FileUploadItem extends FileWithPreview {
   progress: number;
@@ -45,7 +46,7 @@ interface UploadDocumentsProps {
 }
 
 export function UploadDocuments({
-  maxSize = 50 * 1024 * 1024,
+  maxSize = MAX_UPLOAD_SIZE_BYTES,
   accept = '*',
   onFilesChange,
   onFileClick,

@@ -5,6 +5,7 @@ import {
   useAddFilesToDraftingMutation, 
   useDeleteFileFromDraftingMutation 
 } from '@/store/api/job';
+import { MAX_UPLOAD_SIZE_BYTES } from '@/lib/upload-limits';
 
 interface UploadBoxProps {
   maxSize?: number;
@@ -26,7 +27,7 @@ interface UploadBoxProps {
  * Uses UniversalUploadModal with "+" button and file list display
  */
 export function UploadDocuments({
-  maxSize = 50 * 1024 * 1024,
+  maxSize = MAX_UPLOAD_SIZE_BYTES,
   accept = '*',
   onFileClick,
   disabled = false,
