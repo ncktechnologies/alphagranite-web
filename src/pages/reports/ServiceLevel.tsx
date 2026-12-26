@@ -18,6 +18,9 @@ import { exportTableToCSV } from '@/lib/exportToCsv';
 import { cn } from '@/lib/utils';
 import { Link } from 'react-router';
 import { BackButton } from '@/components/common/BackButton';
+import { DrillChart, DrillStatWidget, DrillValue, ReportDrillProvider } from '@/components/reports/ReportDrill';
+import { FigureDrills, fabsBySlaStatusChart } from '@/lib/report-drill';
+import { countLabel } from '@/lib/time-in-stage';
 import { FabInfoCell } from '@/components/common/fabInfo';
 import { formatStage } from './OwnerReview';
 import {
@@ -49,6 +52,7 @@ interface StageHeatMapRow {
     total_wip: number;
     avg_days: number;
     sla_breach_percent: number;
+    drills?: FigureDrills;
 }
 
 interface FabStatusRow {
@@ -69,6 +73,7 @@ interface FabStatusRow {
 interface AgingBacklogRow {
     bucket: string;
     count: number;
+    drills?: FigureDrills;
 }
 
 // Fab type color map
@@ -115,6 +120,8 @@ export function ServiceLevelReport() {
 
     const widgets = apiData?.widgets;
     const summary = apiData?.summary;
+    const summaryDrills: FigureDrills = apiData?.summary_drills ?? {};
+    const stageChart = useMemo(() => fabsBySlaStatusChart(apiData?.series?.fabs_by_stage), [apiData]);
     const stageHeatMap: StageHeatMapRow[] = useMemo(() => apiData?.stage_bottleneck_heat_map ?? [], [apiData]);
     const fabStatusRows: FabStatusRow[] = useMemo(() => apiData?.fab_status_rows ?? [], [apiData]);
     const agingBacklog: AgingBacklogRow[] = useMemo(() => apiData?.aging_backlog ?? [], [apiData]);
@@ -189,24 +196,28 @@ export function ServiceLevelReport() {
         {
             accessorKey: 'total_wip',
             header: ({ column }) => <DataGridColumnHeader title="TOTAL WIP" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.total_wip}>{row.original.total_wip}</DrillValue>,
             size: 100,
             meta: { format: (value: number) => String(value) },
         },
         {
             accessorKey: 'green',
             header: ({ column }) => <DataGridColumnHeader title="GREEN" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.green}>{row.original.green}</DrillValue>,
             size: 80,
             meta: { format: (value: number) => String(value) },
         },
         {
             accessorKey: 'yellow',
             header: ({ column }) => <DataGridColumnHeader title="YELLOW" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.yellow}>{row.original.yellow}</DrillValue>,
             size: 80,
             meta: { format: (value: number) => String(value) },
         },
         {
             accessorKey: 'red',
             header: ({ column }) => <DataGridColumnHeader title="RED" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.red}>{row.original.red}</DrillValue>,
             size: 80,
             meta: { format: (value: number) => String(value) },
         },
@@ -238,6 +249,7 @@ export function ServiceLevelReport() {
         {
             accessorKey: 'fab_id',
             header: ({ column }) => <DataGridColumnHeader title="FAB ID" column={column} />,
+            cell: ({ row }) => <Link to={`/sales/${row.original.fab_id}`} className="font-medium hover:underline">{row.original.fab_id}</Link>,
             size: 80,
             meta: { format: (value: number) => String(value) },
         },
@@ -318,6 +330,7 @@ export function ServiceLevelReport() {
         {
             accessorKey: 'count',
             header: ({ column }) => <DataGridColumnHeader title="COUNT" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.count}>{row.original.count}</DrillValue>,
             size: 100,
             meta: { format: (value: number) => String(value) },
         },
@@ -423,6 +436,7 @@ export function ServiceLevelReport() {
     );
 
     return (
+        <ReportDrillProvider>
         <div className="flex flex-col gap-5 p-5">
             <div className="flex justify-between items-center flex-wrap gap-2">
                 <h1 className="text-2xl font-semibold text-secondary-foreground">Service Level</h1>
@@ -450,10 +464,10 @@ export function ServiceLevelReport() {
             {/* Widgets */}
             {summary && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                    <Card className="p-4"><div className="text-sm">Completed</div><div className="text-xl font-semibold">{summary.total_completed}</div></Card>
-                    <Card className="p-4"><div className="text-sm">On-Time %</div><div className="text-xl font-semibold">{summary.on_time_percent?.toFixed(2)}%</div></Card>
-                    <Card className="p-4"><div className="text-sm">Open Backlog</div><div className="text-xl font-semibold">{summary.open_backlog_count}</div></Card>
-                    <Card className="p-4"><div className="text-sm">SLA Breach Count</div><div className="text-xl font-semibold text-red-600">{summary.sla_breach_count}</div></Card>
+                    <DrillStatWidget label="Completed" value={summary.total_completed} hint="Installs" drill={summaryDrills.total_completed} />
+                    <DrillStatWidget label="On-Time %" value={`${summary.on_time_percent?.toFixed(2)}%`} hint={`${summary.on_time_count} of ${countLabel(summary.on_time_eligible, 'install')} with a due date`} drill={summaryDrills.on_time_percent} />
+                    <DrillStatWidget label="Open Backlog" value={summary.open_backlog_count} drill={summaryDrills.open_backlog_count} />
+                    <DrillStatWidget label="SLA Breach Count" value={summary.sla_breach_count} tone="danger" drill={summaryDrills.sla_breach_count} />
                 </div>
             )}
 
@@ -461,23 +475,30 @@ export function ServiceLevelReport() {
 
             {widgets && (
                 <div className="grid grid-cols-1 sm:grid-cols-2 md:grid-cols-4 gap-4">
-                    <Card className="p-4"><div className="text-sm text-text-foreground">Total Active FABs</div><div className="text-2xl font-semibold">{widgets.total_active_fab_ids}</div></Card>
-                    <Card className="p-4"><div className="text-sm text-text-foreground">On Track (Green)</div><div className="text-2xl font-semibold text-green-600">{widgets.on_track_green}</div></Card>
-                    <Card className="p-4"><div className="text-sm text-text-foreground">At Risk (Yellow)</div><div className="text-2xl font-semibold text-yellow-600">{widgets.at_risk_yellow}</div></Card>
-                    <Card className="p-4"><div className="text-sm text-text-foreground">Overdue (Red)</div><div className="text-2xl font-semibold text-red-600">{widgets.overdue_red}</div></Card>
-                    <Card className="p-4"><div className="text-sm text-text-foreground">Avg Cycle Time</div><div className="text-2xl font-semibold">{widgets.avg_cycle_time_days?.toFixed(1)} days</div></Card>
+                    <DrillStatWidget label="Total Active FABs" value={widgets.total_active_fab_ids} drill={summaryDrills.total_active_fab_ids} />
+                    <DrillStatWidget label="On Track (Green)" value={widgets.on_track_green} tone="success" drill={summaryDrills.on_track_green} />
+                    <DrillStatWidget label="At Risk (Yellow)" value={widgets.at_risk_yellow} tone="warning" drill={summaryDrills.at_risk_yellow} />
+                    <DrillStatWidget label="Overdue (Red)" value={widgets.overdue_red} tone="danger" drill={summaryDrills.overdue_red} />
+                    <DrillStatWidget label="Avg Cycle Time" value={`${widgets.avg_cycle_time_days?.toFixed(1)} days`} drill={summaryDrills.avg_cycle_time_days} />
                     {widgets.oldest_open_job && (
-                        <Card className="p-4">
-                            <div className="text-sm text-text-foreground">Oldest Open Job</div>
-                            <div className="flex flex-col">
-                                <span className="text-xs font-medium text-text-foreground">Fab ID</span>
-                                <span className="text-xl font-bold">{widgets.oldest_open_job.fab_id}</span>
-                            </div>
-                            <div className="text-xs">{formatStage(widgets.oldest_open_job.current_stage)} – {widgets.oldest_open_job.age_days} days</div>
-                        </Card>
+                        <DrillStatWidget
+                            label="Oldest Open Job"
+                            value={`FAB ${widgets.oldest_open_job.fab_id}`}
+                            hint={`${formatStage(widgets.oldest_open_job.current_stage)} - ${widgets.oldest_open_job.age_days} days`}
+                            drill={summaryDrills.oldest_open_job}
+                        />
                     )}
                 </div>
             )}
+
+            <DrillChart
+                title="Open FABs by stage and SLA status"
+                description="Click a bar to see its FABs."
+                type="stacked-bar"
+                horizontal
+                data={stageChart}
+                emptyText="No open FABs in these stages."
+            />
 
             {/* Stage Heat Map and Backlog Tables */}
             {stageHeatMap.length > 0 && renderTable(stageTable, 'Stage Bottleneck Heat Map', 'service-level-stages')}
@@ -634,5 +655,6 @@ export function ServiceLevelReport() {
                 </DataGrid>
             )}
         </div>
+        </ReportDrillProvider>
     );
 }

@@ -22,6 +22,8 @@ import { useTableState } from '@/hooks';
 import { useSavedView } from '@/hooks/use-saved-view';
 import { STAGE_ORDER } from '@/hooks/use-job-stage';
 import { VIEW_ALL_FABS_VIEW_PREFERENCE } from '@/lib/preferences';
+import { ListDrillBanner } from '@/components/reports/ListDrill';
+import { useListDrill } from '@/hooks/use-list-drill';
 import { useGetEmployeeSalesPersonsQuery, useGetSalesPersonsQuery } from '@/store/api';
 import { FabStatusFilter, JobSalesTable } from './components/Table';
 
@@ -83,6 +85,7 @@ const oneOf = (value: string, choices: readonly string[], fallback: string) => (
 
 export function SalesPage() {
     const location = useLocation();
+    const drill = useListDrill(); // set when opened from a report figure
     const isNewFabForm = location.pathname.includes('/new-fab-id');
     const [statusFilter, setStatusFilter] = useSessionState<FabStatusFilter>('view-all-fabs:status', 'all');
     const isSuperAdmin = useIsSuperAdmin();
@@ -108,10 +111,11 @@ export function SalesPage() {
     }, [salesPersonsData]);
 
     const tableState = useTableState({
-        tableId: 'view-all-fabs-table',
+        tableId: drill ? 'view-all-fabs-drill' : 'view-all-fabs-table',
         defaultPagination: { pageIndex: 0, pageSize: 25 },
         defaultDateFilter: 'all',
-        defaultInstallStatusFilter: STANDARD_VIEW.install,
+        // A report figure shows all of its FABs.
+        defaultInstallStatusFilter: drill ? 'all' : STANDARD_VIEW.install,
         // Back and a refresh return to the same filters/page (this tab only).
         persistState: true,
         persistIn: 'session',
@@ -157,7 +161,7 @@ export function SalesPage() {
         view,
         apply: applyView,
         resolve: resolveView,
-        enabled: !isNewFabForm,
+        enabled: !isNewFabForm && !drill,
     });
 
     const skip = tableState.pagination.pageIndex * tableState.pagination.pageSize;
@@ -169,6 +173,7 @@ export function SalesPage() {
             // The server sorts the whole list by the chosen column; newest FABs first otherwise.
             ...fabListSort(tableState.sorting, FAB_LIST_TABLES.viewAllFabs.sortKeys, 'fab_id_desc'),
         };
+        if (drill) params.drill = drill.key;
         if (statusFilter === 'archived') params.status_slug = 'archived';
         else if (statusFilter !== 'all') params.status_id = statusFilter === 'active' ? 1 : 0;
         if (tableState.searchQuery) {
@@ -201,6 +206,7 @@ export function SalesPage() {
         }
         return params;
     }, [
+        drill,
         skip,
         tableState.pagination.pageSize,
         tableState.searchQuery,
@@ -253,6 +259,7 @@ export function SalesPage() {
                     <Toolbar className=' '>
                         <ToolbarHeading title="All Fabs" description="" />
                     </Toolbar>
+                    <ListDrillBanner list="fabs" />
                     <Alert variant="destructive" className="mt-4">
                         <AlertCircle className="h-4 w-4" />
                         <AlertTitle>Error</AlertTitle>
@@ -291,9 +298,10 @@ export function SalesPage() {
                         {/* </Can> */}
                     </ToolbarActions>
                 </Toolbar>
+                <ListDrillBanner list="fabs" />
                 <JobSalesTable
                     jobs={jobsData}
-                    scrollRestoreKey="view-all-fabs"
+                    scrollRestoreKey={drill ? undefined : 'view-all-fabs'}
                     path='sales'
                     isLoading={isFetching && !currentData}
                     useBackendPagination={true}
@@ -315,7 +323,7 @@ export function SalesPage() {
                     canRemoveFab={canRemoveFab}
                     serverSortKeys={FAB_LIST_TABLES.viewAllFabs.sortKeys}
                     exportAll={exportAll}
-                    savedView={savedView}
+                    savedView={drill ? undefined : savedView}
                 />
             </Container>
         </div>

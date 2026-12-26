@@ -17,6 +17,9 @@ import { DataGridExportMenu } from '@/components/ui/data-grid-export';
 import { allRowsForExport, pageOf, sortRows } from '@/lib/whole-list';
 import { cn } from '@/lib/utils';
 import { BackButton } from '@/components/common/BackButton';
+import { DrillChart, DrillStatWidget, DrillValue, ReportDrillProvider } from '@/components/reports/ReportDrill';
+import { FigureDrills, fabsByShopStageChart } from '@/lib/report-drill';
+import { countLabel, formatDays } from '@/lib/time-in-stage';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
 
 interface StageRow {
@@ -25,6 +28,7 @@ interface StageRow {
     avg_age_days: number;
     max_age_days: number;
     stalled_over_14_days: number;
+    drills?: FigureDrills;
 }
 
 export function ShopStatusReport() {
@@ -50,6 +54,9 @@ export function ShopStatusReport() {
     const { data, isLoading } = useGetShopStatusReportQuery(queryParams);
 
     const stageData: StageRow[] = useMemo(() => data?.data?.stage_status ?? [], [data]);
+    const summary = data?.data?.summary;
+    const summaryDrills: FigureDrills | undefined = data?.data?.summary_drills;
+    const stageChart = useMemo(() => fabsByShopStageChart(data?.data?.series?.fabs_by_stage), [data]);
     const period = useMemo(() => data?.data?.period ?? null, [data]);
 
     // Compute totals
@@ -77,10 +84,11 @@ export function ShopStatusReport() {
             avg_age_days: totals.avg_age_days,
             max_age_days: totals.max_age_days,
             stalled_over_14_days: totals.stalled_over_14_days,
+            drills: { fab_count: summaryDrills?.stage_records, stalled_over_14_days: summaryDrills?.total_stalled_over_14_days },
             _isTotalRow: true,
         };
         return [totalRow, ...slicedData];
-    }, [totals, slicedData]);
+    }, [totals, slicedData, summaryDrills]);
 
     // Columns with sorting
     const columns = useMemo<ColumnDef<StageRow>[]>(() => [
@@ -94,6 +102,7 @@ export function ShopStatusReport() {
         {
             accessorKey: 'fab_count',
             header: ({ column }) => <DataGridColumnHeader title="FAB COUNT" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.fab_count}>{row.original.fab_count}</DrillValue>,
             size: 100,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -117,6 +126,7 @@ export function ShopStatusReport() {
         {
             accessorKey: 'stalled_over_14_days',
             header: ({ column }) => <DataGridColumnHeader title="STALLED >14 DAYS" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.stalled_over_14_days}>{row.original.stalled_over_14_days}</DrillValue>,
             size: 130,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -168,6 +178,7 @@ export function ShopStatusReport() {
     };
 
     return (
+        <ReportDrillProvider>
         <div className="flex flex-col gap-5 p-5">
             <div className="flex items-center justify-between flex-wrap gap-3">
                 <h1 className="text-2xl font-semibold text-secondary-foreground">AG Completion Report</h1>
@@ -193,6 +204,29 @@ export function ShopStatusReport() {
                 <BackButton/>
                 </div>
             </div>
+
+            {summary && (
+                <div className="grid grid-cols-2 gap-4 lg:grid-cols-4">
+                    <DrillStatWidget label="FABs" value={summary.total_fabs} hint={`In ${countLabel(summary.stage_count, 'stage')}`} drill={summaryDrills?.total_fabs} />
+                    <DrillStatWidget
+                        label="Stalled over 14 days"
+                        value={summary.total_stalled_over_14_days}
+                        hint={`Of ${countLabel(summaryDrills?.stage_records?.count, 'stage record')}`}
+                        tone={summary.total_stalled_over_14_days > 0 ? 'danger' : 'default'}
+                        drill={summaryDrills?.total_stalled_over_14_days}
+                    />
+                    <DrillStatWidget label="Average age" value={formatDays(summary.avg_age_days)} hint="Since the last change in the stage" />
+                    <DrillStatWidget label="Longest without a change" value={formatDays(summary.max_age_days)} drill={summaryDrills?.max_age_days} />
+                </div>
+            )}
+
+            <DrillChart
+                title="FABs by stage"
+                description="How many are moving and how many have stalled. Click a bar to see its FABs."
+                type="stacked-bar"
+                horizontal
+                data={stageChart}
+            />
 
             <DataGrid table={table} recordCount={stageData.length} tableLayout={{ columnsPinnable: true, columnsMovable: true, columnsVisibility: true, columnsResizable: true, cellBorder: true }}>
                 <Card className="border border-border rounded-[12px] shadow-[0px_4px_5px_0px_rgba(0,0,0,0.03)] overflow-hidden">
@@ -267,5 +301,6 @@ export function ShopStatusReport() {
                 </Card>
             </DataGrid>
         </div>
+        </ReportDrillProvider>
     );
 }

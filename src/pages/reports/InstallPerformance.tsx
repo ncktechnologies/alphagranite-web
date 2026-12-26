@@ -18,6 +18,9 @@ import { exportTableToCSV } from '@/lib/exportToCsv';
 import { cn } from '@/lib/utils';
 import { Select, SelectContent, SelectItem, SelectTrigger, SelectValue } from '@/components/ui/select';
 import { BackButton } from '@/components/common/BackButton';
+import { DrillChart, DrillStatWidget, DrillValue, ReportDrillProvider } from '@/components/reports/ReportDrill';
+import { FigureDrills, sqftByInstallerChart } from '@/lib/report-drill';
+import { countLabel } from '@/lib/time-in-stage';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
 
 const fmtDate = (s: string | null) => {
@@ -38,6 +41,7 @@ interface InstallerRow {
     labor_cost_per_sqft: number;
     first_completion_at: string | null;
     last_completion_at: string | null;
+    drills?: FigureDrills;
 }
 
 export function InstallPerformance() {
@@ -84,6 +88,8 @@ export function InstallPerformance() {
     const { data, isLoading, isError, isFetching, refetch } = useGetInstallPerformanceQuery(queryParams);
 
     const summary = useMemo(() => data?.data?.summary ?? null, [data]);
+    const summaryDrills: FigureDrills = data?.data?.summary_drills ?? {};
+    const installerChart = useMemo(() => sqftByInstallerChart(data?.data?.series?.sqft_by_installer), [data]);
     const tableData: InstallerRow[] = useMemo(() => data?.data?.installer_breakdown ?? [], [data]);
 
     // ─── Columns with sorting ────────────────────────────────────────────────
@@ -101,7 +107,7 @@ export function InstallPerformance() {
             header: ({ column }) => <DataGridColumnHeader title="COMPLETED" column={column} />,
             cell: ({ row }) => (
                 <span className="inline-flex items-center justify-center rounded-full bg-accent text-secondary-foreground text-sm font-semibold px-3 py-0.5">
-                    {row.original.completed_installs}
+                    <DrillValue drill={row.original.drills?.completed_installs}>{row.original.completed_installs}</DrillValue>
                 </span>
             ),
             size: 120,
@@ -111,7 +117,7 @@ export function InstallPerformance() {
         {
             accessorKey: 'sqft_installed',
             header: ({ column }) => <DataGridColumnHeader title="SQFT INSTALLED" column={column} />,
-            cell: ({ row }) => <span className="text-sm">{row.original.sqft_installed.toFixed(2)}</span>,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.sqft_installed}>{row.original.sqft_installed.toFixed(2)}</DrillValue>,
             size: 130,
             enableSorting: true,
             meta: { format: (value: number) => value?.toFixed(2) ?? '0' },
@@ -119,7 +125,7 @@ export function InstallPerformance() {
         {
             accessorKey: 'work_hours',
             header: ({ column }) => <DataGridColumnHeader title="WORK HRS" column={column} />,
-            cell: ({ row }) => <span className="text-sm">{row.original.work_hours.toFixed(2)}</span>,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.work_hours}>{row.original.work_hours.toFixed(2)}</DrillValue>,
             size: 110,
             enableSorting: true,
             meta: { format: (value: number) => value?.toFixed(2) ?? '0' },
@@ -196,6 +202,7 @@ export function InstallPerformance() {
     };
 
     return (
+        <ReportDrillProvider>
         <div className="flex flex-col gap-5 p-5">
             {/* Header with filters */}
             <div className="flex items-center justify-between flex-wrap gap-3">
@@ -244,20 +251,24 @@ export function InstallPerformance() {
             {summary && (
                 <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-6 gap-4">
                     {[
-                        { label: 'Total SQFT Installed', value: summary.total_sqft_installed.toFixed(2) },
+                        { label: 'Total SQFT Installed', value: summary.total_sqft_installed.toFixed(2), hint: countLabel(summary.total_completed_installs, 'install'), drill: summaryDrills.total_sqft_installed },
                         { label: 'Installer Count', value: summary.installer_count },
-                        { label: 'Total Work Hours', value: summary.total_work_hours.toFixed(2) },
-                        { label: 'Total Labor Cost', value: `$${summary.total_labor_cost?.toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
+                        { label: 'Total Work Hours', value: summary.total_work_hours.toFixed(2), hint: countLabel(summaryDrills.total_work_hours?.count, 'timer session'), drill: summaryDrills.total_work_hours },
+                        { label: 'Total Labor Cost', value: `$${summary.total_labor_cost?.toLocaleString(undefined, { minimumFractionDigits: 2 })}`, drill: summaryDrills.total_labor_cost },
                         { label: 'Labor Cost/SQFT', value: `$${summary.portfolio_labor_cost_per_sqft?.toLocaleString(undefined, { minimumFractionDigits: 2 })}` },
                         { label: 'SQFT/Hour', value: summary.portfolio_sqft_per_hour.toFixed(2) },
-                    ].map(kpi => (
-                        <Card key={kpi.label} className="p-4 shadow-[0px_4px_5px_0px_rgba(0,0,0,0.03)] border border-border rounded-[12px] bg-background">
-                            <p className="text-xs text-text-foreground font-medium uppercase tracking-wider leading-tight">{kpi.label}</p>
-                            <p className="text-2xl font-semibold mt-2 text-secondary-foreground">{kpi.value}</p>
-                        </Card>
-                    ))}
+                    ].map(kpi => <DrillStatWidget key={kpi.label} {...kpi} />)}
                 </div>
             )}
+
+            <DrillChart
+                title="Sq ft installed by installer"
+                description="Click a bar to see the FABs behind it."
+                type="bar"
+                horizontal
+                data={installerChart}
+                emptyText="No installs in this period."
+            />
 
             {/* Data Table */}
             <DataGrid table={table} recordCount={tableData.length} tableLayout={{ columnsPinnable: true, columnsMovable: true, columnsVisibility: true, columnsResizable: true, cellBorder: true }}>
@@ -326,5 +337,6 @@ export function InstallPerformance() {
                 </Card>
             </DataGrid>
         </div>
+        </ReportDrillProvider>
     );
 }

@@ -2,12 +2,12 @@ import { ReactNode } from 'react';
 import { Card } from '@/components/ui/card';
 import { cn } from '@/lib/utils';
 
-interface ReportStatWidgetProps {
+export interface ReportStatWidgetProps {
   label: string;
   value: ReactNode;
   /** Small line under the value, e.g. what the figure is counted over. */
   hint?: ReactNode;
-  tone?: 'default' | 'danger' | 'success';
+  tone?: 'default' | 'danger' | 'warning' | 'success';
   /** Makes the widget a button (e.g. to open the records behind the figure). */
   onClick?: () => void;
   isLoading?: boolean;
@@ -16,6 +16,7 @@ interface ReportStatWidgetProps {
 const TONE_CLASS = {
   default: 'text-secondary-foreground',
   danger: 'text-red-600 dark:text-red-400',
+  warning: 'text-yellow-700 dark:text-yellow-400',
   success: 'text-green-700 dark:text-green-400',
 } as const;
 

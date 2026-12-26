@@ -17,6 +17,9 @@ import { DataGridExportMenu } from '@/components/ui/data-grid-export';
 import { allRowsForExport, pageOf, sortRows } from '@/lib/whole-list';
 import { cn } from '@/lib/utils';
 import { BackButton } from '@/components/common/BackButton';
+import { DrillChart, DrillStatWidget, DrillValue, ReportDrillProvider } from '@/components/reports/ReportDrill';
+import { FigureDrills, sqftByWeekChart } from '@/lib/report-drill';
+import { countLabel } from '@/lib/time-in-stage';
 import { getLockedCellProps } from '@/components/ui/data-grid-table';
 
 interface TrendRow {
@@ -28,7 +31,10 @@ interface TrendRow {
     revenue: number;
     gross_profit: number;
     sqft_installed: number;
+    drills?: FigureDrills;
 }
+
+const wholeNumber = (value: number) => value.toLocaleString(undefined, { maximumFractionDigits: 0 });
 
 export function WeeklyTrendsReport() {
     // Date range state
@@ -53,6 +59,9 @@ export function WeeklyTrendsReport() {
     const { data, isLoading } = useGetWeeklyTrendsQuery(queryParams);
 
     const trends: TrendRow[] = useMemo(() => data?.data?.weekly_trends ?? [], [data]);
+    const summary = data?.data?.summary;
+    const summaryDrills: FigureDrills | undefined = data?.data?.summary_drills;
+    const weekChart = useMemo(() => sqftByWeekChart(data?.data?.series?.sqft_by_week), [data]);
     const weeks = useMemo(() => data?.data?.weeks ?? trends.length, [data]);
 
     // Compute totals
@@ -84,10 +93,15 @@ export function WeeklyTrendsReport() {
             revenue: totals.revenue,
             gross_profit: totals.gross_profit,
             sqft_installed: totals.sqft_installed,
+            drills: {
+                fabs_created: summaryDrills?.fabs_created,
+                installs_completed: summaryDrills?.installs_completed,
+                sqft_installed: summaryDrills?.sqft_installed,
+            },
             _isTotalRow: true,
         };
         return [totalRow, ...slicedTrends];
-    }, [totals, slicedTrends]);
+    }, [totals, slicedTrends, summaryDrills]);
 
     // ─── Columns with sorting ────────────────────────────────────────────────
     const columns = useMemo<ColumnDef<TrendRow>[]>(() => [
@@ -110,7 +124,7 @@ export function WeeklyTrendsReport() {
         {
             accessorKey: 'sqft_templated',
             header: ({ column }) => <DataGridColumnHeader title="SQFT TEMPLATED" column={column} />,
-            cell: ({ row }) => row.original.sqft_templated?.toFixed(0) ?? '0',
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.sqft_templated}>{row.original.sqft_templated?.toFixed(0) ?? '0'}</DrillValue>,
             size: 150,
             enableSorting: true,
             meta: { format: (value: number) => value?.toFixed(0) ?? '0' },
@@ -118,7 +132,7 @@ export function WeeklyTrendsReport() {
         {
             accessorKey: 'sqft_not_templated',
             header: ({ column }) => <DataGridColumnHeader title="SQFT NOT TEMPLATED" column={column} />,
-            cell: ({ row }) => row.original.sqft_not_templated?.toFixed(0) ?? '0',
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.sqft_not_templated}>{row.original.sqft_not_templated?.toFixed(0) ?? '0'}</DrillValue>,
             size: 150,
             enableSorting: true,
             meta: { format: (value: number) => value?.toFixed(0) ?? '0' },
@@ -126,7 +140,7 @@ export function WeeklyTrendsReport() {
         {
             accessorKey: 'sqft_installed',
             header: ({ column }) => <DataGridColumnHeader title="SQFT INSTALLED" column={column} />,
-            cell: ({ row }) => row.original.sqft_installed.toFixed(0),
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.sqft_installed}>{row.original.sqft_installed.toFixed(0)}</DrillValue>,
             size: 130,
             enableSorting: true,
             meta: { format: (value: number) => value?.toFixed(0) ?? '0' },
@@ -134,6 +148,7 @@ export function WeeklyTrendsReport() {
         {
             accessorKey: 'installs_completed',
             header: ({ column }) => <DataGridColumnHeader title="INSTALLS COMPLETED" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.installs_completed}>{row.original.installs_completed}</DrillValue>,
             size: 150,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -141,6 +156,7 @@ export function WeeklyTrendsReport() {
         {
             accessorKey: 'fabs_created',
             header: ({ column }) => <DataGridColumnHeader title="FABS CREATED" column={column} />,
+            cell: ({ row }) => <DrillValue drill={row.original.drills?.fabs_created}>{row.original.fabs_created}</DrillValue>,
             size: 120,
             enableSorting: true,
             meta: { format: (value: number) => String(value ?? 0) },
@@ -208,6 +224,7 @@ export function WeeklyTrendsReport() {
     };
 
     return (
+        <ReportDrillProvider>
         <div className="flex flex-col gap-5 p-5">
             {/* Header with filters */}
             <div className="flex items-center justify-between flex-wrap gap-3">
@@ -233,6 +250,24 @@ export function WeeklyTrendsReport() {
                     <BackButton/>
                 </div>
             </div>
+
+            {summary && (
+                <div className="grid grid-cols-2 gap-4 md:grid-cols-3 lg:grid-cols-6">
+                    <DrillStatWidget label="Sq ft templated" value={wholeNumber(summary.sqft_templated)} hint={countLabel(summaryDrills?.sqft_templated?.count, 'template')} drill={summaryDrills?.sqft_templated} />
+                    <DrillStatWidget label="Sq ft installed" value={wholeNumber(summary.sqft_installed)} drill={summaryDrills?.sqft_installed} />
+                    <DrillStatWidget label="Installs completed" value={summary.installs_completed} drill={summaryDrills?.installs_completed} />
+                    <DrillStatWidget label="FABs created" value={summary.fabs_created} drill={summaryDrills?.fabs_created} />
+                    <DrillStatWidget label="Revenue" value={`$${wholeNumber(summary.revenue)}`} hint="Of the FABs created" drill={summaryDrills?.revenue} />
+                    <DrillStatWidget label="Gross profit" value={`$${wholeNumber(summary.gross_profit)}`} hint="Of the FABs created" drill={summaryDrills?.gross_profit} />
+                </div>
+            )}
+
+            <DrillChart
+                title="Sq ft templated and installed, by week"
+                description="Each week starts on the Monday shown. Click a bar to see its FABs."
+                type="bar"
+                data={weekChart}
+            />
 
             {/* Data Table */}
             <DataGrid table={table} recordCount={trends.length} tableLayout={{ columnsPinnable: true, columnsMovable: true, columnsVisibility: true, columnsResizable: true, cellBorder: true }}>
@@ -308,5 +343,6 @@ export function WeeklyTrendsReport() {
                 </Card>
             </DataGrid>
         </div>
+        </ReportDrillProvider>
     );
 }

@@ -18,6 +18,7 @@ import { PreDraftDetailsPage } from '@/pages/jobs/roles/predraft/components/deta
 import { PredraftPage } from '@/pages/jobs/roles/predraft/PredraftPage';
 // import { PreDraftReviewPage } from '@/pages/jobs/roles/predraft/PreDraftReviewPage';
 import { DraftRevisionPage } from '@/pages/jobs/roles/revisiondraft/BackSalesPage';
+import { ListDrillScope } from '@/components/reports/ListDrill';
 import { SalesPage } from '@/pages/jobs/roles/sales/SalesPage';
 import { SalesDetailsPage } from '@/pages/jobs/roles/sales/Details';
 import { TemplatingDetailsPage } from '@/pages/jobs/roles/technician-templater/components/TemplatingDetailsPage';
@@ -109,7 +110,7 @@ export function AppRoutingSetup() {
           <Route path="/settings/permissions" element={<PermissionsSection />} />
           <Route path="/settings/stone-types" element={<StoneTypesSection />} />
             <Route path="/accounts" element={<AccountsPage />} />
-          <Route path="/create-jobs" element={<JobsSection />} />
+          <Route path="/create-jobs" element={<ListDrillScope><JobsSection /></ListDrillScope>} />
           <Route path="/status-job-report" element={<JobStatusPage />} />
           <Route path="/need-to-invoice" element={<NeedToInvoicePage />} />
 
@@ -140,7 +141,7 @@ export function AppRoutingSetup() {
             path="/sales"
             element={
               // <ProtectedRoute roles={['admin', 'manager', "developer"]}>
-              <SalesPage />
+              <ListDrillScope><SalesPage /></ListDrillScope>
               // </ProtectedRoute>
             }
           />
