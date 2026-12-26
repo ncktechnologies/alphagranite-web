@@ -3,6 +3,8 @@ import { useSessionState } from '@/hooks/use-session-state';
 import { useSavedPageSize } from '@/hooks/use-saved-page-size';
 import { useSavedView } from '@/hooks/use-saved-view';
 import { MANAGE_JOBS_VIEW_PREFERENCE } from '@/lib/preferences';
+import { ListDrillBanner } from '@/components/reports/ListDrill';
+import { useListDrill } from '@/hooks/use-list-drill';
 import { useScrollRestoration } from '@/hooks/use-scroll-restoration';
 import {
   ColumnDef,
@@ -119,6 +121,7 @@ type JobsView = typeof STANDARD_VIEW;
 type SearchType = 'job_name' | 'job_number' | 'account_name';
 
 export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
+  const drill = useListDrill(); // set when opened from a report figure
   // Same gate as Edit (create), plus update.
   const jobPermissions = usePermission('Manage Jobs');
   const canChangeStatus = jobPermissions.can_create || jobPermissions.can_update;
@@ -141,7 +144,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
   const [rowSelection, setRowSelection] = useState<RowSelectionState>({});
   const [searchQuery, setSearchQuery] = useSessionState('manage-jobs:search', '');
   const [searchType, setSearchType] = useSessionState<SearchType>('manage-jobs:search-type', 'job_name');
-  const [selectedStatus, setSelectedStatus] = useSessionState<string>('manage-jobs:status', STANDARD_VIEW.status);
+  const [selectedStatus, setSelectedStatus] = useSessionState<string>('manage-jobs:status', drill ? 'all' : STANDARD_VIEW.status);
   const [selectedSalesPerson, setSelectedSalesPerson] = useSessionState<string>('manage-jobs:sales-person', STANDARD_VIEW.sales_person);
   // P2-07: people who are the sales person on at least one job.
   const { data: salesPersonsData, isLoading: isSalesPersonsLoading } = useGetJobSalesPersonsQuery();
@@ -174,6 +177,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
     view,
     apply: applyView,
     resolve: resolveView,
+    enabled: !drill,
   });
 
   const [selectedJob, setSelectedJob] = useState<Job | null>(null);
@@ -201,6 +205,8 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
       ...serverSortParams(sorting, JOB_SORT_KEYS),
     };
 
+    if (drill) params.drill = drill.key;
+
     if (searchQuery) {
       if (searchType === 'account_name') {
         // Backend expects account_name directly
@@ -223,7 +229,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
     }
 
     return params;
-  }, [searchQuery, searchType, selectedStatus, selectedSalesPerson, pagination.pageIndex, pagination.pageSize, sorting]);
+  }, [drill, searchQuery, searchType, selectedStatus, selectedSalesPerson, pagination.pageIndex, pagination.pageSize, sorting]);
 
   const { data: jobsData, isLoading, refetch } = useGetJobsQuery(queryParams, { skip: !savedView.isReady });
   // "Export CSV > All pages": the same search, filters and sort as the list on screen.
@@ -692,6 +698,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
         }}
       >
         <Container>
+          <ListDrillBanner list="jobs" />
           <Card>
             <CardHeader className="py-3.5 border-b">
               <CardHeading>
@@ -757,7 +764,7 @@ export const JobsSection = ({ canToggleInvoice = true }: JobsSectionProps) => {
                     </SelectContent>
                   </Select>
 
-                  <SavedViewControl view={savedView} />
+                  {!drill && <SavedViewControl view={savedView} />}
                 </div>
               </CardHeading>
               <CardToolbar>
