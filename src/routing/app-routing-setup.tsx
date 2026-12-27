@@ -90,6 +90,7 @@ import { ShopProductionSummary } from '@/pages/reports/ShopProductionSummary';
 import { DailyCompletion } from '@/pages/reports/DailyCompletion';
 import { RevisionReport } from '@/pages/reports/RevisionReport';
 import { ReportsPage } from '@/pages/reports';
+import { ReportAccess } from '@/components/common/ReportAccess';
 import { PerformancePage } from '@/pages/performance';
 import { SlaSettings } from '@/pages/reports/SlaSettings';
 import { R } from 'node_modules/react-router/dist/development/index-react-server-client-2EDmGlsZ.d.mts';
@@ -461,6 +462,7 @@ export function AppRoutingSetup() {
 
           {/* Reports Route */}
           <Route path="/report" element={<ReportsPage />} />
+          <Route element={<ReportAccess />}>
           <Route path="/report/installer-rates" element={<InstallerRatesReport />} />
           <Route path="/report/completed-work" element={<CompletedWorkReport />} />
           <Route path="/performance/redos" element={<RedosReport />} />
@@ -501,6 +503,8 @@ export function AppRoutingSetup() {
           />
           <Route path="/performance/static-data" element={<PerformanceStaticDataPage />} />
           <Route path="/performance/subcontractor-labor" element={<SubcontractorLaborPage />} />
+          </Route>
+          {/* End of reports */}
 
 
           {/* Operator Routes */}

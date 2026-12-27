@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
+import { localDate } from '@/lib/local-date';
 import { DateRange } from 'react-day-picker';
 import { CalendarDays } from 'lucide-react';
 import { useGetWeeklyTrendsQuery } from '@/store/api/report';
@@ -67,7 +68,8 @@ export function WeeklyTrendsReport() {
     const totals = useMemo(() => {
         if (!trends.length) return null;
         return {
-            sqft_template_installed: trends.reduce((sum, r) => sum + (r.sqft_template_installed || 0), 0),
+            sqft_templated: trends.reduce((sum, r) => sum + (r.sqft_templated || 0), 0),
+            sqft_not_templated: trends.reduce((sum, r) => sum + (r.sqft_not_templated || 0), 0),
             fabs_created: trends.reduce((sum, r) => sum + r.fabs_created, 0),
             installs_completed: trends.reduce((sum, r) => sum + r.installs_completed, 0),
             revenue: trends.reduce((sum, r) => sum + r.revenue, 0),
@@ -88,7 +90,8 @@ export function WeeklyTrendsReport() {
         if (!totals) return slicedTrends;
         const totalRow: any = {
             week_start: 'TOTAL',
-            sqft_template_installed: totals.sqft_template_installed,
+            sqft_templated: totals.sqft_templated,
+            sqft_not_templated: totals.sqft_not_templated,
             fabs_created: totals.fabs_created,
             installs_completed: totals.installs_completed,
             revenue: totals.revenue,
@@ -113,14 +116,14 @@ export function WeeklyTrendsReport() {
                 const val = row.original.week_start;
                 if (!val || val === 'TOTAL') return '—';
                 try {
-                    return format(new Date(val), 'MMM dd, yyyy');
+                    return format(localDate(val), 'MMM dd, yyyy');
                 } catch {
                     return val;
                 }
             },
             size: 140,
             enableSorting: true,
-            meta: { format: (value: string) => { if (!value || value === 'TOTAL') return '—'; try { return format(new Date(value), 'MMM dd, yyyy'); } catch { return value; } } },
+            meta: { format: (value: string) => { if (!value || value === 'TOTAL') return '—'; try { return format(localDate(value), 'MMM dd, yyyy'); } catch { return value; } } },
         },
         {
             accessorKey: 'sqft_templated',
