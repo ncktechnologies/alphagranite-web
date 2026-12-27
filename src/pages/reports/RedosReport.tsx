@@ -3,6 +3,7 @@ import { useSessionState } from '@/hooks/use-session-state';
 import { useEffect, useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
+import { localDate } from '@/lib/local-date';
 import { DateRange } from 'react-day-picker';
 import { CalendarDays, Search, X } from 'lucide-react';
 import { useGetReportRedosQuery } from '@/store/api/report';
@@ -71,7 +72,7 @@ const getFabColor = (fabType: string | undefined): string => {
 const formatDate = (dateStr: string) => {
     if (!dateStr) return '-';
     try {
-        return format(new Date(dateStr), 'MMM dd, yyyy');
+        return format(localDate(dateStr), 'MMM dd, yyyy');
     } catch {
         return dateStr;
     }

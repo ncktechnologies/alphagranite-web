@@ -3,18 +3,8 @@
 import { useNavigate } from "react-router";
 import { useAllPermissions, useIsSuperAdmin } from "@/hooks/use-permission";
 import { hasReadPermissionForKey } from "@/lib/permission";
+import { PERFORMANCE_REPORTS } from "@/lib/report-access";
 
-const REPORTS = [
-    { title: 'Installation & Template ', path: '/performance/installation-template', permissionKey: 'installation_template' },
-   
-    { title: 'Redos', path: '/performance/redos', permissionKey: 'redos' },
-    { title: 'SLA Settings', path: '/performance/sla-settings', permissionKey: 'sla_settings' },
-    // Settings-style inputs: same permission as SLA Settings.
-    { title: 'Static Data', path: '/performance/static-data', permissionKey: 'sla_settings' },
-    { title: 'Sub Contractor Labor', path: '/performance/subcontractor-labor', permissionKey: 'sla_settings' },
-
-  
-];
 
 function ChevronRight() {
     return (
@@ -36,7 +26,7 @@ export function PerformancePage() {
     const isSuperAdmin = useIsSuperAdmin();
 
     // Filter reports by permission and sort alphabetically by title
-    const visibleReports = REPORTS
+    const visibleReports = PERFORMANCE_REPORTS
         .filter(report => hasReadPermissionForKey(report.permissionKey, permissions, isSuperAdmin))
         .sort((a, b) => a.title.localeCompare(b.title));
 
