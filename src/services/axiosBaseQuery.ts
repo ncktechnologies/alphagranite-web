@@ -125,7 +125,7 @@ instance.interceptors.response.use(
       try {
         // Call refresh token endpoint
         const response = await axios.post(
-          `${baseUrl}/auth/refresh`,
+          `${baseUrl}/auth/refresh-token`,
           { refresh_token: refreshToken },
           {
             headers: {

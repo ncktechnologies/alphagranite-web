@@ -3,32 +3,9 @@
 import { useNavigate } from "react-router";
 import { useAllPermissions, useIsSuperAdmin } from "@/hooks/use-permission";
 import { hasReadPermissionForKey } from "@/lib/permission";
+import { REPORTS } from "@/lib/report-access";
 import { useCustomReportsAccess } from "@/features/custom-reports"; // custom reports (M7)
 
-const REPORTS = [
-    { title: 'Completion Report', path: '/report/daily-completion', permissionKey: 'completion_report' },
-    // Department selector (CAD, CNC, SlabSmith, Final Programming)
-    { title: 'Completed Work by Department', path: '/report/completed-work', permissionKey: 'completed_work_report' },
-    { title: 'Install Completion', path: '/report/daily-install-completion', permissionKey: 'install_completion' },
-    { title: 'Install Performance', path: '/report/install-performance', permissionKey: 'install_performance' },
-    { title: 'Shop Cut Completion - Monthly', path: '/report/monthly-cut-completion', permissionKey: 'shop_cut_completion_monthly' },
-    { title: 'Install Completion - Monthly', path: '/report/monthly-install-completion', permissionKey: 'install_completion_monthly' },
-    { title: 'Redo Analysis', path: '/report/redo-analysis', permissionKey: 'redo_analysis' },
-    { title: 'Revision Analysis', path: '/report/report-revision', permissionKey: 'revision_analysis' },
-    { title: 'Service Level', path: '/report/service-level', permissionKey: 'service_level' },
-    // Reporting v2: time per FAB (Job side / Shop side) and where SLA delays were
-    { title: 'Time in Stage', path: '/report/time-in-stage', permissionKey: 'time_in_stage' },
-    { title: 'SLA Delays', path: '/report/sla-delays', permissionKey: 'sla_delays' },
-    { title: 'Shop Production Summary', path: '/report/shop-production-summary', permissionKey: 'shop_production_summary' },
-    { title: 'Stage Status', path: '/report/owner-overview', permissionKey: 'stage_status' },
-    { title: 'Install & Template Trends', path: '/report/weekly-trends', permissionKey: 'install_template_trends' },
-    { title: 'Turnaround Times', path: '/report/turnaround-times', permissionKey: 'turnaround_times' },
-    { title: 'Shop Labor Costs - Weekly', path: '/report/weekly-fabrication-cost', permissionKey: 'shop_labor_costs_weekly' },
-    { title: 'Installer Labor Costs - Weekly - Alpha Granite', path: '/report/weekly-installer-cost', permissionKey: 'installer_labor_costs_weekly' },
-    // Subs and Combined use the installer labor cost report permission.
-    { title: 'Installer Labor Costs - Weekly - Subs', path: '/report/weekly-installer-cost-subs', permissionKey: 'installer_labor_costs_weekly' },
-    { title: 'Installer Labor Costs - Weekly - Combined', path: '/report/weekly-installer-cost-combined', permissionKey: 'installer_labor_costs_weekly' },
-];
 
 function ChevronRight() {
     return (

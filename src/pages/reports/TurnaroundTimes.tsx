@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
+import { localDate } from '@/lib/local-date';
 import { DateRange } from 'react-day-picker';
 import { CalendarDays } from 'lucide-react';
 import { useGetTurnaroundTimesQuery } from '@/store/api/report';
@@ -71,7 +72,7 @@ const pivotTurnaroundData = (rows: any[]) => {
 const formatDateForExport = (value: any): string => {
     if (!value) return '-';
     try {
-        const date = new Date(value);
+        const date = localDate(value);
         if (!isNaN(date.getTime())) return format(date, 'MMM dd, yyyy');
     } catch {}
     return String(value);
@@ -223,7 +224,7 @@ export function TurnaroundTimesReport() {
                     cell: ({ row }) => {
                         let val = row.original[key];
                         if (isDateField && val) {
-                            try { val = format(new Date(val), 'MMM dd, yyyy'); } catch {}
+                            try { val = format(localDate(val), 'MMM dd, yyyy'); } catch {}
                         }
                         if (typeof val === 'number' && !isIdentifierKey(key)) val = val.toLocaleString();
                         if (val == null) return <span className="text-sm">-</span>;
