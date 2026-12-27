@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, PaginationState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
+import { localDate } from '@/lib/local-date';
 import { ChevronLeft, ChevronRight } from 'lucide-react';
 import { useGetInstallerRatesQuery } from '@/store/api/report';
 import { Card, CardHeader, CardToolbar, CardTable, CardFooter } from '@/components/ui/card';
@@ -73,14 +74,14 @@ export function InstallerRatesReport() {
             header: () => formatHeader('EFFECTIVE FROM'),
             size: 130,
             cell: ({ row }) => format(new Date(row.original.effective_from), 'MMM dd, yyyy'),
-            meta: { format: (value: string) => value ? format(new Date(value), 'MMM dd, yyyy') : '' },
+            meta: { format: (value: string) => value ? format(localDate(value), 'MMM dd, yyyy') : '' },
         },
         {
             accessorKey: 'effective_to',
             header: () => formatHeader('EFFECTIVE TO'),
             size: 130,
             cell: ({ row }) => row.original.effective_to ? format(new Date(row.original.effective_to), 'MMM dd, yyyy') : 'Current',
-            meta: { format: (value: string) => value ? format(new Date(value), 'MMM dd, yyyy') : 'Current' },
+            meta: { format: (value: string) => value ? format(localDate(value), 'MMM dd, yyyy') : 'Current' },
         },
         {
             accessorKey: 'is_active',
