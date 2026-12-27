@@ -3,6 +3,7 @@ import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
+import { localDate } from '@/lib/local-date';
 import { DateRange } from 'react-day-picker';
 import { CalendarDays, Search, X } from 'lucide-react';
 import { useGetDailyInstallCompletionQuery } from '@/store/api/report';
@@ -237,7 +238,7 @@ export function DailyInstallCompletionReport() {
                     }
                     let val = row.original[key];
                     if (key === 'install_date' && val) {
-                        try { val = format(new Date(val), 'MMM dd, yyyy'); } catch { }
+                        try { val = format(localDate(val), 'MMM dd, yyyy'); } catch { }
                     }
                     if (typeof val === 'number' && !isIdentifierKey(key)) {
                         if (isCurrency) {
@@ -328,7 +329,7 @@ export function DailyInstallCompletionReport() {
             cell: ({ row }) => {
                 const val = row.original.install_date;
                 if (val) {
-                    try { return format(new Date(val), 'MMM dd, yyyy'); } catch { }
+                    try { return format(localDate(val), 'MMM dd, yyyy'); } catch { }
                 }
                 return <span className="text-sm">-</span>;
             },

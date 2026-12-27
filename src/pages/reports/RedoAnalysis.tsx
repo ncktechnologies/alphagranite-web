@@ -2,6 +2,7 @@
 import { useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
+import { localDate } from '@/lib/local-date';
 import { DateRange } from 'react-day-picker';
 import { CalendarDays } from 'lucide-react';
 import { useGetRedoAnalysisQuery } from '@/store/api/report';
@@ -338,7 +339,7 @@ export function RedoAnalysisReport() {
             cell: ({ row }) => row.original.created_at ? format(new Date(row.original.created_at), 'MMM dd, yyyy') : '-',
             size: 140,
             enableSorting: true,
-            meta: { format: (value: string) => value ? format(new Date(value), 'MMM dd, yyyy') : '-' },
+            meta: { format: (value: string) => value ? format(localDate(value), 'MMM dd, yyyy') : '-' },
         },
     ], []);
 

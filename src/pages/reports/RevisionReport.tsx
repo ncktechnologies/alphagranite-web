@@ -3,6 +3,7 @@ import { useSessionState } from '@/hooks/use-session-state';
 import { useEffect, useMemo, useState } from 'react';
 import { flexRender, ColumnDef, getCoreRowModel, getPaginationRowModel, getSortedRowModel, PaginationState, SortingState, useReactTable } from '@tanstack/react-table';
 import { format } from 'date-fns';
+import { localDate } from '@/lib/local-date';
 import { DateRange } from 'react-day-picker';
 import { CalendarDays, Search, X } from 'lucide-react';
 import { useGetRevisionReportQuery } from '@/store/api/report';
@@ -151,7 +152,7 @@ function buildColumns<T extends Record<string, any>>(
                 }
 
                 if (isDate && typeof val === 'string') {
-                    try { return <span className="text-sm">{format(new Date(val), 'MMM dd, yyyy h:mm a')}</span>; } catch { }
+                    try { return <span className="text-sm">{format(localDate(val), 'MMM dd, yyyy h:mm a')}</span>; } catch { }
                 }
 
                 if (isBoolean) {
@@ -165,7 +166,7 @@ function buildColumns<T extends Record<string, any>>(
                     if (value == null) return '—';
                     if (isBoolean) return value ? 'Yes' : 'No';
                     if (isDate && typeof value === 'string') {
-                        try { return format(new Date(value), 'MMM dd, yyyy h:mm a'); } catch { return value; }
+                        try { return format(localDate(value), 'MMM dd, yyyy h:mm a'); } catch { return value; }
                     }
                     if (isFabType && typeof value === 'string') return value.toUpperCase();
                     if (isType && typeof value === 'string') return REVISION_TYPE_MAP[value] || value;
