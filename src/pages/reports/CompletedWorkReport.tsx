@@ -2,6 +2,7 @@ import { useSessionState } from '@/hooks/use-session-state';
 import { useMemo, useState } from 'react';
 import { ColumnDef } from '@tanstack/react-table';
 import { endOfMonth, format, startOfMonth } from 'date-fns';
+import { localDate } from '@/lib/local-date';
 import { DateRange } from 'react-day-picker';
 import { Link, useSearchParams } from 'react-router-dom';
 import { Container } from '@/components/common/container';
@@ -92,7 +93,7 @@ export function CompletedWorkReport() {
           <DataGridColumnHeader title={department === 'cad' ? 'DATE DRAFTED' : 'DATE COMPLETED'} column={column} />
         ),
         cell: ({ row }) => (row.original.completed_on ? format(new Date(row.original.completed_on), 'MM/dd/yyyy') : '-'),
-        meta: { format: (value: string | null) => (value ? format(new Date(value), 'MM/dd/yyyy') : '') },
+        meta: { format: (value: string | null) => (value ? format(localDate(value), 'MM/dd/yyyy') : '') },
         size: 130,
       },
       {
