@@ -32,10 +32,11 @@ interface StopModalProps {
   jobId: number;
   jobNumber?: string;
   templaterId: number;
+  fabId?: number;
   onStopSuccess?: () => void;
 }
 
-export const StopModal = ({ open, onClose, jobId, jobNumber, templaterId, onStopSuccess }: StopModalProps) => {
+export const StopModal = ({ open, onClose, jobId, jobNumber, templaterId, fabId, onStopSuccess }: StopModalProps) => {
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [stopTimer] = useStopTemplaterTimerMutation();
 
@@ -54,6 +55,7 @@ export const StopModal = ({ open, onClose, jobId, jobNumber, templaterId, onStop
       await stopTimer({
         job_id: jobId,
         templater_id: templaterId,
+        fab_id: fabId,
         sqft_templated: values.sqftTemplated,
         sqft_not_templated: values.sqftNotTemplated,
       }).unwrap();

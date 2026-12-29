@@ -8,6 +8,7 @@ import { useGetTemplaterTimerHistoryQuery } from '@/store/api/jobTimers';
 interface TemplaterTimerHistoryProps {
     jobId: number;
     templaterId: number;
+    fabId?: number;
 }
 
 const formatTimestamp = (timestamp: string) => {
@@ -51,10 +52,10 @@ const getActionBadge = (action: string) => {
     );
 };
 
-export const TemplaterTimerHistory = ({ jobId, templaterId }: TemplaterTimerHistoryProps) => {
+export const TemplaterTimerHistory = ({ jobId, templaterId, fabId }: TemplaterTimerHistoryProps) => {
     const [isOpen, setIsOpen] = useState(false);
     const { data: history, isLoading, error } = useGetTemplaterTimerHistoryQuery(
-        { job_id: jobId, templater_id: templaterId },
+        { job_id: jobId, templater_id: templaterId, fab_id: fabId },
         { skip: !jobId || !templaterId }
     );
 
