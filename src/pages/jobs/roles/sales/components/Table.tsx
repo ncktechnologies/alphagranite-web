@@ -1,3 +1,4 @@
+import { timerPagePath } from '@/lib/timer-page';
 import { useMemo, useRef, useState } from 'react';
 import { useScrollRestoration } from '@/hooks/use-scroll-restoration';
 import {
@@ -531,14 +532,14 @@ export const JobSalesTable = ({
                 const { job_id, job_no, fab_id } = row.original;
                 if (pageRole === 'templater' && job_id) {
                     return (
-                        <Link to={`/jobs/${job_id}/templater/timer`} className="text-xs text-blue-600 hover:underline">
+                        <Link to={timerPagePath('templater', job_id, fab_id)} className="text-xs text-blue-600 hover:underline">
                             {job_no}
                         </Link>
                     );
                 }
                 if (pageRole === 'installer' && job_id) {
                     return (
-                        <Link to={`/jobs/${job_id}/installer/timer`} className="text-xs text-blue-600 hover:underline">
+                        <Link to={timerPagePath('installer', job_id, fab_id)} className="text-xs text-blue-600 hover:underline">
                             {job_no}
                         </Link>
                     );

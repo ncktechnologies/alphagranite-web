@@ -12,6 +12,7 @@ export interface JobTimerState {
     session?: {
         id: number;
         job_id: number;
+        fab_id?: number | null;
         user_id?: number;
         workstation_id?: number | null;
         status: 'idle' | 'running' | 'paused' | 'stopped';
@@ -170,11 +171,11 @@ export const templaterTimerApi = createApi({
     tagTypes: ['TemplaterTimer'],
     endpoints: (builder) => ({
         // Start timer
-        startTemplaterTimer: builder.mutation<SuccessResponse<JobTimerState>, { job_id: number; templater_id: number }>({
-            query: ({ job_id, templater_id }) => ({
+        startTemplaterTimer: builder.mutation<SuccessResponse<JobTimerState>, { job_id: number; templater_id: number; fab_id?: number }>({
+            query: ({ job_id, templater_id, fab_id }) => ({
                 url: `/api/v1/job-timers/templater/jobs/${job_id}/timer/start`,
                 method: 'POST',
-                params: { templater_id },
+                params: { templater_id, fab_id },
             }),
             invalidatesTags: (_result, _error, { job_id, templater_id }) => [
                 { type: 'TemplaterTimer', id: `${job_id}_${templater_id}` }
@@ -191,12 +192,13 @@ export const templaterTimerApi = createApi({
                 sqft_templated?: number; 
                 sqft_not_templated?: number; 
                 note?: string; 
+                fab_id?: number;
             }
         >({
-            query: ({ job_id, templater_id, sqft_templated, sqft_not_templated, note }) => ({
+            query: ({ job_id, templater_id, sqft_templated, sqft_not_templated, note, fab_id }) => ({
                 url: `/api/v1/job-timers/templater/jobs/${job_id}/timer/pause`,
                 method: 'POST',
-                params: { templater_id },
+                params: { templater_id, fab_id },
                 data: {
                     ...(sqft_templated !== undefined && { sqft_templated }),
                     ...(sqft_not_templated !== undefined && { sqft_not_templated }),
@@ -210,11 +212,11 @@ export const templaterTimerApi = createApi({
         }),
 
         // Resume timer
-        resumeTemplaterTimer: builder.mutation<SuccessResponse<JobTimerState>, { job_id: number; templater_id: number }>({
-            query: ({ job_id, templater_id }) => ({
+        resumeTemplaterTimer: builder.mutation<SuccessResponse<JobTimerState>, { job_id: number; templater_id: number; fab_id?: number }>({
+            query: ({ job_id, templater_id, fab_id }) => ({
                 url: `/api/v1/job-timers/templater/jobs/${job_id}/timer/resume`,
                 method: 'POST',
-                params: { templater_id },
+                params: { templater_id, fab_id },
             }),
             invalidatesTags: (_result, _error, { job_id, templater_id }) => [
                 { type: 'TemplaterTimer', id: `${job_id}_${templater_id}` }
@@ -231,12 +233,13 @@ export const templaterTimerApi = createApi({
                 sqft_templated?: number; 
                 sqft_not_templated?: number; 
                 note?: string; 
+                fab_id?: number;
             }
         >({
-            query: ({ job_id, templater_id, sqft_templated, sqft_not_templated, note }) => ({
+            query: ({ job_id, templater_id, sqft_templated, sqft_not_templated, note, fab_id }) => ({
                 url: `/api/v1/job-timers/templater/jobs/${job_id}/timer/stop`,
                 method: 'POST',
-                params: { templater_id },
+                params: { templater_id, fab_id },
                 data: {
                     ...(sqft_templated !== undefined && { sqft_templated }),
                     ...(sqft_not_templated !== undefined && { sqft_not_templated }),
@@ -250,11 +253,11 @@ export const templaterTimerApi = createApi({
         }),
 
         // Get timer state
-        getTemplaterTimerState: builder.query<JobTimerState, { job_id: number; templater_id: number }>({
-            query: ({ job_id, templater_id }) => ({
+        getTemplaterTimerState: builder.query<JobTimerState, { job_id: number; templater_id: number; fab_id?: number }>({
+            query: ({ job_id, templater_id, fab_id }) => ({
                 url: `/api/v1/job-timers/templater/jobs/${job_id}/timer`,
                 method: 'GET',
-                params: { templater_id },
+                params: { templater_id, fab_id },
             }),
             providesTags: (_result, _error, { job_id, templater_id }) => [
                 { type: 'TemplaterTimer', id: `${job_id}_${templater_id}` }
@@ -263,11 +266,11 @@ export const templaterTimerApi = createApi({
         }),
 
         // Get timer history
-        getTemplaterTimerHistory: builder.query<any, { job_id: number; templater_id: number }>({
-            query: ({ job_id, templater_id }) => ({
+        getTemplaterTimerHistory: builder.query<any, { job_id: number; templater_id: number; fab_id?: number }>({
+            query: ({ job_id, templater_id, fab_id }) => ({
                 url: `/api/v1/job-timers/templater/jobs/${job_id}/timer/history`,
                 method: 'GET',
-                params: { templater_id },
+                params: { templater_id, fab_id },
             }),
             providesTags: (_result, _error, { job_id, templater_id }) => [
                 { type: 'TemplaterTimer', id: `${job_id}_${templater_id}` }
