@@ -1,5 +1,5 @@
 import { useState, useEffect } from 'react';
-import { useParams, useNavigate } from 'react-router-dom';
+import { useParams, useNavigate, useSearchParams } from 'react-router-dom';
 import { useSelector } from 'react-redux';
 import { toast } from 'sonner';
 import { ArrowLeft, Camera, Plus } from 'lucide-react';
@@ -26,9 +26,12 @@ import { JobMediaUpload } from '../jobs/components/JobMediaUpload';
 import { Skeleton } from '@/components/ui/skeleton';
 import Popup from '@/components/ui/popup';
 import { FileViewer } from '../jobs/roles/drafters/components';
+import { quietTimerError, toFabId } from '@/lib/timer-page';
 
 export function TemplaterTimerPage() {
     const { job_id } = useParams<{ job_id: string }>();
+    const [searchParams] = useSearchParams();
+    const fabId = toFabId(searchParams.get('fab_id'));
     const navigate = useNavigate();
 
     const currentUser = useSelector((s: any) => s.user.user);
@@ -57,7 +60,7 @@ export function TemplaterTimerPage() {
 
     const shouldSkip = !job_id || !templater_id;
     const { data: timerState, refetch, isLoading: isTimerLoading } = useGetTemplaterTimerStateQuery(
-        { job_id: Number(job_id), templater_id: templater_id! },
+        { job_id: Number(job_id), templater_id: templater_id!, fab_id: fabId },
         {
             skip: shouldSkip,
             pollingInterval: isRunning ? 5000 : 0, // Poll every 5s when running
@@ -99,12 +102,13 @@ export function TemplaterTimerPage() {
     const handleStart = async () => {
         if (!templater_id || !job_id) return;
         try {
-            await startTimer({ job_id: Number(job_id), templater_id }).unwrap();
+            await startTimer({ job_id: Number(job_id), templater_id, fab_id: fabId }).unwrap();
             localStorage.setItem('activeTemplaterJobId', job_id);
             toast.success('Timer started');
             refetch();
         } catch (error: any) {
-            // toast.error(error?.data?.message || 'Failed to start timer');
+            const message = quietTimerError(error, 'Failed to start timer');
+            if (message) toast.error(message);
         }
     };
 
@@ -114,11 +118,12 @@ export function TemplaterTimerPage() {
     const handleResume = async () => {
         if (!templater_id) return;
         try {
-            await resumeTimer({ job_id: Number(job_id), templater_id }).unwrap();
+            await resumeTimer({ job_id: Number(job_id), templater_id, fab_id: fabId }).unwrap();
             toast.success('Timer resumed');
             refetch();
         } catch (error: any) {
-            // toast.error(error?.data?.message || 'Failed to resume timer');
+            const message = quietTimerError(error, 'Failed to resume timer');
+            if (message) toast.error(message);
         }
     };
 
@@ -202,6 +207,12 @@ export function TemplaterTimerPage() {
                                         >
                                             {jobData?.job_number || job_id}
                                         </a>
+                                        {fabId && (
+                                            <>
+                                                <span className="mx-1 text-placeholder">·</span>
+                                                <span className="text-secondary-foreground">FAB {fabId}</span>
+                                            </>
+                                        )}
                                     </div>
                                 }
                                 description="Templater Timer"
@@ -327,6 +338,7 @@ export function TemplaterTimerPage() {
                     <TemplaterTimerHistory
                         jobId={Number(job_id)}
                         templaterId={templater_id!}
+                fabId={fabId}
                     />
                 </div>
             </div>
@@ -336,6 +348,7 @@ export function TemplaterTimerPage() {
                 onClose={() => setPauseModalOpen(false)}
                 jobId={Number(job_id)}
                 templaterId={templater_id!}
+                fabId={fabId}
                 onPauseSuccess={handlePauseSuccess}
                 jobNumber={jobData?.job_number}
             />
@@ -345,6 +358,7 @@ export function TemplaterTimerPage() {
                 onClose={() => setStopModalOpen(false)}
                 jobId={Number(job_id)}
                 templaterId={templater_id!}
+                fabId={fabId}
                 onStopSuccess={handleStopSuccess}
                 jobNumber={jobData?.job_number}
             />
