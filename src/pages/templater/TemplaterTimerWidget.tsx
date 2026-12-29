@@ -12,6 +12,7 @@ import {
     usePauseTemplaterTimerMutation,
     useResumeTemplaterTimerMutation,
 } from '@/store/api/jobTimers';
+import { timerPagePath, toFabId } from '@/lib/timer-page';
 import { PauseModal } from './PauseModal';
 
 export function TemplaterTimerWidget() {
@@ -41,6 +42,9 @@ export function TemplaterTimerWidget() {
             pollingInterval: isRunning ? 5000 : 0, // Only poll when running, not when paused/stopped
         }
     );
+
+    // The widget follows the job's current timer, whichever FAB it is on.
+    const fabId = toFabId(timerState?.session?.fab_id);
 
     const [startTimer] = useStartTemplaterTimerMutation();
     const [pauseTimer] = usePauseTemplaterTimerMutation();
@@ -86,7 +90,7 @@ export function TemplaterTimerWidget() {
     const handleResume = async () => {
         if (!templater_id || !job_id) return;
         try {
-            await resumeTimer({ job_id: Number(job_id), templater_id }).unwrap();
+            await resumeTimer({ job_id: Number(job_id), templater_id, fab_id: fabId }).unwrap();
             toast.success('Timer resumed');
             refetch();
         } catch (error: any) {
@@ -98,7 +102,7 @@ export function TemplaterTimerWidget() {
 
     const handleNavigateToTimer = () => {
         if (job_id) {
-            navigate(`/jobs/${job_id}/templater/timer`);
+            navigate(timerPagePath('templater', job_id, fabId));
         }
     };
 
@@ -195,6 +199,7 @@ export function TemplaterTimerWidget() {
                 onClose={() => setPauseModalOpen(false)}
                 jobId={Number(job_id)}
                 templaterId={templater_id!}
+                fabId={fabId}
                 onPauseSuccess={handlePauseSuccess}
             />
         </>

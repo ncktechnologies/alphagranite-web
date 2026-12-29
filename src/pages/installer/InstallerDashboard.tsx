@@ -160,7 +160,7 @@ export function InstallerScheduleCards() {
 
     const handleJobNumberClick = (e: React.MouseEvent, jobId: number, fabId: string) => {
         e.stopPropagation();
-        navigate(`/jobs/${jobId}/installer/timer?fab_id=${fabId}   `);
+        navigate(`/jobs/${jobId}/installer/timer?fab_id=${fabId}`);
     };
 
     const handleFabIdClick = (e: React.MouseEvent, fabId: string) => {

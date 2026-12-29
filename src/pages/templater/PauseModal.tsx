@@ -31,10 +31,11 @@ interface PauseModalProps {
     jobId: number;
     jobNumber?: string; // Optional job number for display
     templaterId: number;
+    fabId?: number;
     onPauseSuccess?: () => void; // Optional callback after successful pause
 }
 
-export const PauseModal = ({ open, onClose, jobId, jobNumber, templaterId, onPauseSuccess }: PauseModalProps) => {
+export const PauseModal = ({ open, onClose, jobId, jobNumber, templaterId, fabId, onPauseSuccess }: PauseModalProps) => {
     const [isSubmitting, setIsSubmitting] = useState(false);
     const [pauseTimer] = usePauseTemplaterTimerMutation();
 
@@ -52,6 +53,7 @@ export const PauseModal = ({ open, onClose, jobId, jobNumber, templaterId, onPau
             await pauseTimer({
                 job_id: jobId,
                 templater_id: templaterId,
+                fab_id: fabId,
                 sqft_templated: values.sqftTemplated,
                 sqft_not_templated: values.sqftNotTemplated,
                 note: values.note,
