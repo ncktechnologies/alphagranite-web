@@ -28,10 +28,11 @@ import { Skeleton } from '@/components/ui/skeleton';
 import Popup from '@/components/ui/popup';
 import { FileViewer } from '../jobs/roles/drafters/components';
 import { useTranslation } from '@/hooks/useTranslation';
+import { quietTimerError, toFabId } from '@/lib/timer-page';
 
 export function InstallerTimerPage() {
     const [searchParams] = useSearchParams();
-    const fabId = Number(searchParams.get('fab_id'));
+    const fabId = toFabId(searchParams.get('fab_id'));
     const { t } = useTranslation();
     const { job_id } = useParams<{ job_id: string }>();
     const navigate = useNavigate();
@@ -49,7 +50,7 @@ export function InstallerTimerPage() {
         { job_id: job_id },
         { skip: !job_id },
     );
-    const { data: fabDetails } = useGetFabByIdQuery(fabId, { skip: !fabId });
+    const { data: fabDetails } = useGetFabByIdQuery(fabId!, { skip: !fabId });
     const installerIdFromFab = fabDetails?.install_details?.installer_id;
     const [elapsedTime, setElapsedTime] = useState(0);
     const [isRunning, setIsRunning] = useState(false);
@@ -61,7 +62,7 @@ export function InstallerTimerPage() {
 
     const shouldSkip = !job_id || !installer_id;
     const { data: timerState, refetch, isLoading: isTimerLoading } = useGetInstallerTimerStateQuery(
-        { job_id: Number(job_id), installer_id: installer_id!},
+        { job_id: Number(job_id), installer_id: installer_id!, fab_id: fabId },
         {
             skip: shouldSkip,
             pollingInterval: isRunning ? 5000 : 0,
@@ -97,12 +98,12 @@ export function InstallerTimerPage() {
     const handleStart = async () => {
         if (!installer_id) return;
         try {
-            await startTimer({ job_id: Number(job_id), installer_id }).unwrap();
+            await startTimer({ job_id: Number(job_id), installer_id, fab_id: fabId }).unwrap();
             toast.success(t('INSTALLER.TIMER.START_SUCCESS'));
             refetch();
         } catch (error: any) {
-            // toast.error(error?.data?.message || t('INSTALLER.TIMER.START_FAILED'));
-            console.log("Failed to start")
+            const message = quietTimerError(error, t('INSTALLER.TIMER.START_FAILED'));
+            if (message) toast.error(message);
         }
     };
 
@@ -112,11 +113,12 @@ export function InstallerTimerPage() {
     const handleResume = async () => {
         if (!installer_id) return;
         try {
-            await resumeTimer({ job_id: Number(job_id), installer_id }).unwrap();
+            await resumeTimer({ job_id: Number(job_id), installer_id, fab_id: fabId }).unwrap();
             toast.success(t('INSTALLER.TIMER.RESUME_SUCCESS'));
             refetch();
         } catch (error: any) {
-            // toast.error(error?.data?.message || t('INSTALLER.TIMER.RESUME_FAILED'));
+            const message = quietTimerError(error, t('INSTALLER.TIMER.RESUME_FAILED'));
+            if (message) toast.error(message);
         }
     };
 
@@ -198,6 +200,12 @@ export function InstallerTimerPage() {
                                         >
                                             {jobData?.job_number || job_id}
                                         </a>
+                                        {fabId && (
+                                            <>
+                                                <span className="mx-1 text-placeholder">·</span>
+                                                <span className="text-secondary-foreground">FAB {fabId}</span>
+                                            </>
+                                        )}
                                     </div>
                                 }
                                 description={t('INSTALLER.TIMER.DESCRIPTION')}
@@ -313,7 +321,7 @@ export function InstallerTimerPage() {
                     <InstallerTimerHistory
                         jobId={Number(job_id)}
                         installerId={installer_id!}
-                        // fabId={fabId}
+                        fabId={fabId}
                     />
                 </div>
             </div>
@@ -325,7 +333,7 @@ export function InstallerTimerPage() {
                 installerId={installer_id!}
                 onPauseSuccess={handlePauseSuccess}
                 jobNumber={jobData?.job_number}
-                // fabId={fabId}
+                fabId={fabId}
             />
 
             <InstallerStopModal
@@ -335,7 +343,7 @@ export function InstallerTimerPage() {
                 installerId={installerIdFromFab!}
                 onStopSuccess={handleStopSuccess}
                 jobNumber={jobData?.job_number}
-                // fabId={fabId}
+                fabId={fabId}
             />
 
             <Popup

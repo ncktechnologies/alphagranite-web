@@ -1,3 +1,4 @@
+import { timerPagePath } from '@/lib/timer-page';
 import { Row } from '@tanstack/react-table';
 import { toast } from 'sonner';
 import { EllipsisVertical, Eye, MessageSquare, Clock, Undo, Archive, ArchiveRestore, Trash2 } from 'lucide-react';
@@ -81,7 +82,7 @@ function ActionsCell({ row, onView, pageRole, canAddNote = false, canRemoveFab =
 
   const handleGoToClock = () => {
     if (bulletin.job_id) {
-      navigate(`/jobs/${bulletin.job_id}/installer/timer`);
+      navigate(timerPagePath('installer', bulletin.job_id, bulletin.fab_id ?? bulletin.id));
     }
   };
 
